@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { Plus_Jakarta_Sans, Inter } from "next/font/google";
+import "./globals.css";
+import { LangProvider } from "@/components/LangProvider";
+
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "KaziCV: CV zinazoleta kazi",
+  description:
+    "Tengeneza CV ya kitaalamu kwa Kiswahili au Kiingereza, iliyolengwa kwa kampuni au sekta unayoiomba. Lipa kwa M-Pesa, Mixx by Yas, Airtel Money au HaloPesa.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="sw" className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col font-sans">
+        <LangProvider>{children}</LangProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,54 @@
+# KaziCV: AI CV generator for Tanzanian job seekers
+
+Customers upload or type their CV, choose a target industry/company, pay by mobile money,
+and get a polished CV + cover letter (Kiswahili, English or both) to download as PDF or Word.
+
+| Product | Price |
+|---|---|
+| Kiswahili CV | TZS 10,000 |
+| English CV | TZS 20,000 |
+| Both languages (2 CVs) | TZS 15,000 |
+| 10-CV package (10 targets, any language choice) | TZS 50,000 |
+
+Prices live in `src/lib/pricing.ts`. All website text (both languages) lives in `src/lib/i18n.ts`.
+The instructions Claude follows when writing CVs live in `src/lib/generate.ts`.
+
+## How the pieces fit together
+
+- **Website**: Next.js (this folder). Home page: `src/app/page.tsx`. Builder: `src/app/tengeneza/Builder.tsx`.
+- **Claude**: writes each CV (`src/lib/generate.ts`).
+- **ClickPesa**: sends the M-Pesa / Mixx by Yas / Airtel Money / HaloPesa payment prompt (`src/lib/clickpesa.ts`).
+- **Upstash Redis**: a small database that remembers orders and finished CVs for 30 days (`src/lib/store.ts`).
+- **Vercel**: hosts the website online.
+
+## Accounts you need
+
+1. **Anthropic (Claude)**: console.anthropic.com → add credit → create API key.
+2. **GitHub**: github.com (free) stores the code.
+3. **Vercel**: vercel.com (free, sign in with GitHub) puts the site online.
+4. **ClickPesa**: clickpesa.com → business account. Needs business documents, takes a few days.
+   In the dashboard create an *Application* to get a **Client ID** and **API key**.
+   Leave "checksum" turned off for this application.
+
+## Going live (summary)
+
+1. Put the code on GitHub.
+2. In Vercel: **Add New → Project → import the GitHub repo → Deploy**.
+3. In Vercel project: **Storage → Create → Upstash (Redis) → connect** (adds the database settings automatically).
+4. In Vercel project: **Settings → Environment Variables** → add `ANTHROPIC_API_KEY`, `CLICKPESA_CLIENT_ID`, `CLICKPESA_API_KEY` (see `.env.example`).
+5. **Deployments → ⋯ → Redeploy** so the new settings take effect.
+
+## Running it on your own computer (optional)
+
+Install Node.js (nodejs.org, LTS), then in this folder:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000. Without ClickPesa keys it runs in **demo mode** (payments are simulated).
+To make real CVs locally, create a file named `.env.local` with `ANTHROPIC_API_KEY=your-key`.

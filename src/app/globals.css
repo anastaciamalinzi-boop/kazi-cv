@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0f1a17;
+  --color-muted: #5b6763;
+  --color-line: #e4e7e3;
+  --color-paper: #fafaf7;
+  --color-brand: #0b6e4f;
+  --color-brand-dark: #08523b;
+  --color-brand-soft: #e6f2ed;
+  --color-accent: #f2a541;
+  --color-accent-soft: #fdf1df;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-doc: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Printing: only the CV/letter is printed, perfectly sized for A4. */
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #print-area,
+  #print-area * {
+    visibility: visible !important;
+  }
+  #print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 210mm;
+  }
+  #print-area .doc-page {
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    width: 210mm !important;
+    max-width: none !important;
+    padding: 16mm 16mm !important;
+  }
+  .doc-avoid-break {
+    break-inside: avoid;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

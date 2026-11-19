@@ -1,0 +1,856 @@
+"use client";
+/* eslint-disable react-hooks/set-state-in-effect -- we restore saved browser data / load the order when the page opens */
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertCircle, ArrowLeft, ArrowRight, Check, Copy, Download, FileText, Loader2, Lock, Plus,
+  RefreshCw, Smartphone, Trash2, Upload,
+} from "lucide-react";
+import { Header } from "@/components/Header";
+import { useLang } from "@/components/LangProvider";
+import { CvDocument, LetterDocument } from "@/components/CvDocument";
+import type { CV } from "@/lib/cv-schema";
+import { INDUSTRIES } from "@/lib/i18n";
+import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoice, type Plan } from "@/lib/pricing";
+
+type Target = { industry: string; company: string; role: string; jobDescription: string };
+type OrderView = {
+  id: string;
+  plan: Plan;
+  language: LanguageChoice;
+  amount: number;
+  status: "pending" | "paid" | "failed";
+  demo: boolean;
+  phoneEnding: string;
+  targets: Target[];
+  results: Record<string, CV>;
+};
+type GenState = "idle" | "running" | "error" | "limit";
+
+const emptyTarget = (): Target => ({ industry: "", company: "", role: "", jobDescription: "" });
+const targetOk = (t: Target) => Boolean(t.industry || t.company.trim() || t.role.trim());
+const DRAFT_KEY = "kazicv-draft";
+
+const input =
+  "w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
+
+export function Builder() {
+  const { d, lang: uiLang } = useLang();
+  const B = d.builder;
+  const router = useRouter();
+  const params = useSearchParams();
+  const orderParam = params.get("order");
+
+  const [step, setStep] = useState(0);
+  const [cvText, setCvText] = useState("");
+  const [plan, setPlan] = useState<Plan>(params.get("plan") === "pack10" ? "pack10" : "single");
+  const [language, setLanguage] = useState<LanguageChoice>(
+    (["sw", "en", "both"] as const).find((l) => l === params.get("lang")) ?? "sw",
+  );
+  const [targets, setTargets] = useState<Target[]>([emptyTarget()]);
+  const [phone, setPhone] = useState("");
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+
+  // Restore an unfinished draft (so a refresh doesn't lose typed text).
+  useEffect(() => {
+    if (orderParam) return;
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (typeof draft.cvText === "string") setCvText(draft.cvText);
+        if (Array.isArray(draft.targets) && draft.targets.length) setTargets(draft.targets);
+      }
+    } catch {}
+  }, [orderParam]);
+
+  useEffect(() => {
+    if (orderParam) return;
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets }));
+    } catch {}
+  }, [cvText, targets, orderParam]);
+
+  // Load an existing order from the link (?order=...).
+  const loadOrder = useCallback(async (id: string) => {
+    const res = await fetch(`/api/orders/${id}`, { cache: "no-store" });
+    if (!res.ok) {
+      setNotFound(true);
+      return null;
+    }
+    const o = (await res.json()) as OrderView;
+    setOrder(o);
+    return o;
+  }, []);
+
+  useEffect(() => {
+    if (!orderParam) return;
+    loadOrder(orderParam).then((o) => {
+      if (!o) return;
+      setStep(o.status === "paid" ? 4 : 3);
+    });
+  }, [orderParam, loadOrder]);
+
+  // While waiting for payment, check every 3 seconds.
+  useEffect(() => {
+    if (!order || order.status !== "pending") return;
+    const timer = setInterval(async () => {
+      const o = await loadOrder(order.id);
+      if (o?.status === "paid") {
+        setStep(4);
+        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [order, loadOrder]);
+
+  const price = priceFor(plan, language);
+  const go = (n: number) => {
+    setError(null);
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  async function pay() {
+    setError(null);
+    const digits = phone.replace(/\D/g, "").replace(/^255/, "").replace(/^0/, "");
+    if (!/^[67]\d{8}$/.test(digits)) {
+      setError(B.s4.badPhone);
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan, language, phone, cvText, targets: targets.filter(targetOk) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(
+          data.error === "bad_phone" ? B.s4.badPhone
+          : data.error === "payments_unavailable" ? B.s4.unavailable
+          : B.s4.requestFailed,
+        );
+        return;
+      }
+      router.replace(`/tengeneza?order=${data.id}`);
+      await loadOrder(data.id);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryPayment() {
+    if (!order) return;
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/orders/${order.id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "retryPayment" }),
+    });
+    setBusy(false);
+    if (!res.ok) return setError(B.s4.requestFailed);
+    const o = (await res.json()) as OrderView;
+    setOrder(o);
+    if (o.id !== order.id) router.replace(`/tengeneza?order=${o.id}`);
+  }
+
+  if (notFound) {
+    return (
+      <Shell>
+        <div className="mx-auto max-w-md rounded-2xl border border-line bg-white p-8 text-center">
+          <AlertCircle className="mx-auto h-8 w-8 text-accent" />
+          <p className="mt-3 font-semibold">{B.notFound}</p>
+          <Link href="/tengeneza" className="mt-6 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
+            {d.hero.cta}
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell wide={step === 4}>
+      <Stepper step={step} labels={B.steps} />
+
+      {step === 0 && (
+        <Card title={B.s1.title} sub={B.s1.sub}>
+          <CvInput value={cvText} onChange={setCvText} />
+          <Nav
+            onNext={() => (cvText.trim().length < 150 ? setError(B.s1.tooShort) : go(1))}
+            error={error}
+          />
+        </Card>
+      )}
+
+      {step === 1 && (
+        <Card title={B.s2.title} sub={B.s2.sub}>
+          <PlanToggle plan={plan} setPlan={(p) => { setPlan(p); if (p === "single") setTargets((ts) => [ts[0]]); }} />
+          {plan === "pack10" && <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-sm">{B.s2.packHint}</p>}
+          <div className="space-y-5">
+            {targets.map((tg, i) => (
+              <TargetForm
+                key={i}
+                index={i}
+                showIndex={plan === "pack10"}
+                value={tg}
+                onChange={(v) => setTargets((ts) => ts.map((x, j) => (j === i ? v : x)))}
+                onRemove={targets.length > 1 ? () => setTargets((ts) => ts.filter((_, j) => j !== i)) : undefined}
+                uiLang={uiLang}
+              />
+            ))}
+          </div>
+          {plan === "pack10" && targets.length < PACK_SIZE && (
+            <button
+              onClick={() => setTargets((ts) => [...ts, emptyTarget()])}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-dashed border-brand/50 px-4 py-2 text-sm font-semibold text-brand hover:bg-brand-soft"
+            >
+              <Plus className="h-4 w-4" /> {B.s2.addTarget} ({targets.length}/{PACK_SIZE})
+            </button>
+          )}
+          <Nav
+            onBack={() => go(0)}
+            onNext={() => {
+              const filled = targets.filter(targetOk);
+              if (!filled.length) return setError(B.s2.needTarget);
+              setTargets(filled);
+              go(2);
+            }}
+            error={error}
+          />
+        </Card>
+      )}
+
+      {step === 2 && (
+        <Card title={B.s3.title} sub={B.s3.sub}>
+          {plan === "pack10" && <p className="mb-3 text-sm font-semibold text-muted">{B.s3.packLang}</p>}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(["sw", "both", "en"] as const).map((l) => (
+              <button
+                key={l}
+                onClick={() => setLanguage(l)}
+                className={`relative rounded-2xl border-2 p-5 text-left transition ${
+                  language === l ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-ink/20"
+                }`}
+              >
+                {language === l && (
+                  <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-brand text-white">
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+                <p className="font-bold">{d.langNames[l]}</p>
+                {plan === "single" ? (
+                  <p className="mt-2 text-xl font-extrabold">{formatTZS(priceFor("single", l))}</p>
+                ) : (
+                  <p className="mt-2 text-sm text-muted">{l === "both" ? `${PACK_SIZE * 2} CVs` : `${PACK_SIZE} CVs`}</p>
+                )}
+                {plan === "single" && l === "both" && <p className="mt-1 text-xs text-muted">{d.pricing.bothNote}</p>}
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex items-center justify-between rounded-2xl bg-ink px-5 py-4 text-white">
+            <span className="text-sm text-white/70">
+              {B.s3.total} · {plan === "pack10" ? d.pricing.pack : d.langNames[language]}
+            </span>
+            <span className="text-2xl font-extrabold">{formatTZS(price)}</span>
+          </div>
+          <Nav onBack={() => go(1)} onNext={() => go(3)} error={error} />
+        </Card>
+      )}
+
+      {step === 3 && (
+        <Card title={order ? B.s4.waiting : B.s4.title} sub={order ? "" : B.s4.sub}>
+          {!order && (
+            <>
+              <label className="mb-2 block text-sm font-semibold">{B.s4.phone}</label>
+              <div className="flex gap-2">
+                <span className="grid place-items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold text-muted">🇹🇿 +255</span>
+                <input
+                  className={input}
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder={B.s4.phonePh}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && pay()}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {["M-Pesa", "Mixx by Yas", "Airtel Money", "HaloPesa"].map((n) => (
+                  <span key={n} className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-muted">{n}</span>
+                ))}
+              </div>
+              {error && <ErrorNote text={error} />}
+              <div className="mt-8 flex items-center justify-between gap-3">
+                <button onClick={() => go(2)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+                  <ArrowLeft className="h-4 w-4" /> {B.back}
+                </button>
+                <button
+                  onClick={pay}
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 font-semibold text-white shadow-lg shadow-brand/20 hover:bg-brand-dark disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                  {B.s4.pay} {formatTZS(price)}
+                </button>
+              </div>
+              <p className="mt-4 text-center text-xs text-muted">{B.s4.secure}</p>
+            </>
+          )}
+
+          {order && order.status === "pending" && (
+            <div className="py-6 text-center">
+              <div className="relative mx-auto grid h-20 w-20 place-items-center">
+                <span className="absolute inset-0 animate-ping rounded-full bg-brand/15" />
+                <span className="relative grid h-16 w-16 place-items-center rounded-full bg-brand text-white">
+                  <Smartphone className="h-7 w-7" />
+                </span>
+              </div>
+              <p className="mx-auto mt-6 max-w-sm text-muted">
+                {B.s4.waitingSub} <b className="text-ink">…{order.phoneEnding}</b>. {B.s4.waitingSub2}
+              </p>
+              <p className="mt-2 text-2xl font-extrabold">{formatTZS(order.amount)}</p>
+              <p className="mt-6 inline-flex items-center gap-2 text-sm text-muted">
+                <Loader2 className="h-4 w-4 animate-spin" /> {B.s4.checking}
+              </p>
+              <div className="mt-6">
+                <button onClick={retryPayment} disabled={busy} className="text-sm font-semibold text-brand hover:underline">
+                  {B.s4.retry}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {order && order.status === "failed" && (
+            <div className="py-6 text-center">
+              <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
+              <p className="mt-3 font-semibold">{B.s4.failed}</p>
+              <button
+                onClick={retryPayment}
+                disabled={busy}
+                className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-semibold text-white"
+              >
+                <RefreshCw className="h-4 w-4" /> {B.s4.retry}
+              </button>
+              {error && <ErrorNote text={error} />}
+            </div>
+          )}
+
+          {order?.demo && <p className="mt-4 rounded-xl bg-accent-soft px-4 py-2 text-center text-xs font-semibold">{B.s4.demo}</p>}
+        </Card>
+      )}
+
+      {step === 4 && order && <Results order={order} setOrder={setOrder} />}
+    </Shell>
+  );
+}
+
+/* ------------------------------ Results ------------------------------ */
+
+function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderView) => void }) {
+  const { d } = useLang();
+  const S = d.builder.s5;
+  const langs = langsFor(order.language);
+  const [active, setActive] = useState({ index: 0, lang: langs[0] as Lang });
+  const [view, setView] = useState<"cv" | "letter">("cv");
+  const [gen, setGen] = useState<Record<string, GenState>>({});
+  const [copied, setCopied] = useState(false);
+  const started = useRef(new Set<string>());
+
+  const run = useCallback(
+    async (index: number, lang: Lang, regenerate = false) => {
+      const key = `${index}-${lang}`;
+      setGen((g) => ({ ...g, [key]: "running" }));
+      try {
+        const res = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: order.id, index, lang, regenerate }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setGen((g) => ({ ...g, [key]: data.error === "too_many_attempts" ? "limit" : "error" }));
+          return;
+        }
+        // Re-read the order from the server so CVs finished in parallel are all kept.
+        const fresh = await fetch(`/api/orders/${order.id}`, { cache: "no-store" }).then((r) => r.json());
+        setOrder(fresh);
+        setGen((g) => ({ ...g, [key]: "idle" }));
+      } catch {
+        setGen((g) => ({ ...g, [key]: "error" }));
+      }
+    },
+    [order, setOrder],
+  );
+
+  // Write any CVs that haven't been written yet, two at a time.
+  useEffect(() => {
+    const queue: [number, Lang][] = [];
+    order.targets.forEach((_, i) =>
+      langs.forEach((l) => {
+        const key = `${i}-${l}`;
+        if (!order.results[key] && !started.current.has(key)) queue.push([i, l]);
+      }),
+    );
+    if (!queue.length) return;
+    queue.forEach(([i, l]) => started.current.add(`${i}-${l}`));
+    (async () => {
+      const workers = Array.from({ length: Math.min(2, queue.length) }, async () => {
+        while (queue.length) {
+          const [i, l] = queue.shift()!;
+          await run(i, l);
+        }
+      });
+      await Promise.all(workers);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order.targets.length]);
+
+  const key = `${active.index}-${active.lang}`;
+  const cv = order.results[key];
+  const state = gen[key] ?? (cv ? "idle" : "running");
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/tengeneza?order=${order.id}` : "";
+
+  function printPdf() {
+    if (!cv) return;
+    const prev = document.title;
+    document.title = `${cv.fullName.replace(/\s+/g, "_")}_${view === "cv" ? "CV" : "Cover_Letter"}_${active.lang.toUpperCase()}`;
+    window.print();
+    document.title = prev;
+  }
+
+  async function downloadWord() {
+    if (!cv) return;
+    const { cvToDocx } = await import("@/lib/docx-export");
+    const blob = await cvToDocx(cv, active.lang);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${cv.fullName.replace(/\s+/g, "_")}_CV_${active.lang.toUpperCase()}.docx`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  const targetLabel = (t: Target) => [t.company, t.role, t.industry].filter(Boolean).slice(0, 2).join(" · ");
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{S.title}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {S.saveLink}{" "}
+            <span className="break-all font-mono text-xs text-ink">{shareUrl}</span>
+          </p>
+        </div>
+      </div>
+
+      {order.targets.length > 1 && (
+        <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {order.targets.map((t, i) => {
+            const done = langs.every((l) => order.results[`${i}-${l}`]);
+            return (
+              <button
+                key={i}
+                onClick={() => setActive({ index: i, lang: active.lang })}
+                className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                  active.index === i ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/30"
+                }`}
+              >
+                {done ? <Check className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {i + 1}. {targetLabel(t)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <div className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {langs.length > 1 &&
+              langs.map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setActive({ ...active, lang: l })}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold ${active.lang === l ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line"}`}
+                >
+                  {d.langNames[l]}
+                </button>
+              ))}
+            <div className="ml-auto inline-flex rounded-full bg-white p-1 ring-1 ring-line">
+              {(["cv", "letter"] as const).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${view === v ? "bg-ink text-white" : "text-muted"}`}
+                >
+                  {v === "cv" ? S.cv : S.letter}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {cv && state !== "running" ? (
+            <div id="print-area" className="overflow-x-auto">
+              {view === "cv" ? <CvDocument cv={cv} lang={active.lang} /> : <LetterDocument cv={cv} />}
+            </div>
+          ) : state === "running" ? (
+            <Generating />
+          ) : (
+            <div className="rounded-2xl border border-line bg-white p-10 text-center">
+              <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
+              <p className="mt-3 font-semibold">{state === "limit" ? S.tooMany : S.failed}</p>
+              {state !== "limit" && (
+                <button onClick={() => run(active.index, active.lang)} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
+                  {S.tryAgain}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="rounded-2xl border border-line bg-white p-4">
+            <button
+              onClick={printPdf}
+              disabled={!cv || state === "running"}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-brand py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" /> {S.pdf}
+            </button>
+            <button
+              onClick={downloadWord}
+              disabled={!cv || state === "running"}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-ink/30 disabled:opacity-50"
+            >
+              <FileText className="h-4 w-4" /> {S.word}
+            </button>
+            {view === "letter" && cv && (
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(cv.coverLetter);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-ink/30"
+              >
+                <Copy className="h-4 w-4" /> {copied ? S.copied : S.copy}
+              </button>
+            )}
+            <button
+              onClick={() => run(active.index, active.lang, true)}
+              disabled={!cv || state === "running"}
+              className="mt-3 flex w-full items-center justify-center gap-2 py-1 text-sm font-semibold text-muted hover:text-ink disabled:opacity-50"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> {S.regenerate}
+            </button>
+            {state === "limit" && cv && <p className="mt-1 text-center text-xs text-muted">{S.tooMany}</p>}
+          </div>
+
+          {cv && cv.tips.length > 0 && (
+            <div className="rounded-2xl border border-accent/40 bg-accent-soft p-5">
+              <p className="font-bold">{S.tips}</p>
+              <p className="text-xs text-muted">{S.tipsNote}</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {cv.tips.map((t, i) => (
+                  <li key={i} className="flex gap-2"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {order.plan === "pack10" && order.targets.length < PACK_SIZE && <AddTarget order={order} setOrder={setOrder} />}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderView) => void }) {
+  const { d, lang } = useLang();
+  const S = d.builder.s5;
+  const [tg, setTg] = useState<Target>(emptyTarget());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="rounded-2xl border border-line bg-white p-4">
+      <p className="font-bold">{S.addNow}</p>
+      <p className="text-xs text-muted">
+        {PACK_SIZE - order.targets.length} {S.packLeft}
+      </p>
+      <div className="mt-3 space-y-2">
+        <IndustrySelect value={tg.industry} onChange={(v) => setTg({ ...tg, industry: v })} uiLang={lang} small />
+        <input className={`${input} py-2 text-sm`} placeholder={d.builder.s2.companyPh} value={tg.company} onChange={(e) => setTg({ ...tg, company: e.target.value })} />
+        <input className={`${input} py-2 text-sm`} placeholder={d.builder.s2.rolePh} value={tg.role} onChange={(e) => setTg({ ...tg, role: e.target.value })} />
+        <textarea className={`${input} py-2 text-sm`} rows={3} placeholder={d.builder.s2.jdPh} value={tg.jobDescription} onChange={(e) => setTg({ ...tg, jobDescription: e.target.value })} />
+      </div>
+      {err && <ErrorNote text={err} />}
+      <button
+        disabled={busy}
+        onClick={async () => {
+          if (!targetOk(tg)) return setErr(d.builder.s2.needTarget);
+          setBusy(true);
+          const res = await fetch(`/api/orders/${order.id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "addTarget", target: tg }),
+          });
+          setBusy(false);
+          if (!res.ok) return setErr(d.builder.s1.errors.generic);
+          setTg(emptyTarget());
+          setErr(null);
+          setOrder(await res.json());
+        }}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {S.create}
+      </button>
+    </div>
+  );
+}
+
+function Generating() {
+  const { d } = useLang();
+  return (
+    <div className="rounded-2xl border border-line bg-white p-8 sm:p-12">
+      <div className="flex items-center gap-3">
+        <Loader2 className="h-5 w-5 animate-spin text-brand" />
+        <p className="font-semibold">{d.builder.s5.generating}</p>
+      </div>
+      <p className="mt-1 pl-8 text-sm text-muted">{d.builder.s5.generatingSub}</p>
+      <div className="mt-8 animate-pulse space-y-3">
+        <div className="h-6 w-1/2 rounded bg-gray-200" />
+        <div className="h-3 w-1/3 rounded bg-brand-soft" />
+        <div className="h-px w-full bg-line" />
+        {[100, 92, 96, 70, 0, 85, 90, 60, 0, 95, 80].map((w, i) =>
+          w ? <div key={i} className="h-2.5 rounded bg-gray-100" style={{ width: `${w}%` }} /> : <div key={i} className="h-3" />,
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Pieces ------------------------------ */
+
+function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+  return (
+    <>
+      <Header minimal />
+      <main className={`mx-auto w-full flex-1 px-4 py-8 sm:py-12 ${wide ? "max-w-6xl" : "max-w-2xl"}`}>{children}</main>
+    </>
+  );
+}
+
+function Stepper({ step, labels }: { step: number; labels: readonly string[] }) {
+  return (
+    <ol className="mb-8 flex items-center gap-2">
+      {labels.map((l, i) => (
+        <li key={l} className="flex flex-1 flex-col gap-2">
+          <div className={`h-1.5 rounded-full ${i <= step ? "bg-brand" : "bg-line"}`} />
+          <span className={`hidden text-xs font-semibold sm:block ${i === step ? "text-ink" : "text-muted"}`}>
+            {i + 1}. {l}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8">
+      <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
+      {sub && <p className="mt-1.5 text-muted">{sub}</p>}
+      <div className="mt-6">{children}</div>
+    </div>
+  );
+}
+
+function ErrorNote({ text }: { text: string }) {
+  return (
+    <p className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {text}
+    </p>
+  );
+}
+
+function Nav({ onBack, onNext, error }: { onBack?: () => void; onNext: () => void; error?: string | null }) {
+  const { d } = useLang();
+  return (
+    <>
+      {error && <ErrorNote text={error} />}
+      <div className="mt-8 flex items-center justify-between">
+        {onBack ? (
+          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+            <ArrowLeft className="h-4 w-4" /> {d.builder.back}
+          </button>
+        ) : (
+          <span />
+        )}
+        <button
+          onClick={onNext}
+          className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-semibold text-white transition hover:bg-brand"
+        >
+          {d.builder.next} <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    </>
+  );
+}
+
+function CvInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { d } = useLang();
+  const S = d.builder.s1;
+  const [reading, setReading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function handle(file: File) {
+    setErr(null);
+    setReading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/extract", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setErr(S.errors[data.error as keyof typeof S.errors] ?? S.errors.generic);
+        return;
+      }
+      onChange(data.text);
+    } catch {
+      setErr(S.errors.generic);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDrag(false);
+          const f = e.dataTransfer.files[0];
+          if (f) handle(f);
+        }}
+        className={`flex w-full flex-col items-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition ${
+          drag ? "border-brand bg-brand-soft" : "border-line hover:border-brand/50 hover:bg-paper"
+        }`}
+      >
+        {reading ? <Loader2 className="h-7 w-7 animate-spin text-brand" /> : <Upload className="h-7 w-7 text-brand" />}
+        <span className="mt-3 font-semibold">{reading ? S.reading : S.upload}</span>
+        <span className="mt-1 text-sm text-muted">{S.uploadHint}</span>
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handle(f);
+          e.target.value = "";
+        }}
+      />
+      {err && <ErrorNote text={err} />}
+      <div className="my-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-muted">
+        <span className="h-px flex-1 bg-line" /> {S.or} <span className="h-px flex-1 bg-line" />
+      </div>
+      <textarea
+        className={`${input} min-h-[280px] font-doc text-sm leading-relaxed`}
+        placeholder={S.placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="mt-1.5 text-right text-xs text-muted">
+        {value.length.toLocaleString()} {S.chars}
+      </p>
+    </div>
+  );
+}
+
+function PlanToggle({ plan, setPlan }: { plan: Plan; setPlan: (p: Plan) => void }) {
+  const { d } = useLang();
+  return (
+    <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl bg-paper p-1.5 ring-1 ring-line">
+      {(["single", "pack10"] as const).map((p) => (
+        <button
+          key={p}
+          onClick={() => setPlan(p)}
+          className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${plan === p ? "bg-white shadow-sm ring-1 ring-line" : "text-muted"}`}
+        >
+          {p === "single" ? d.builder.s2.single : `${d.builder.s2.pack} · ${formatTZS(50_000)}`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function IndustrySelect({ value, onChange, uiLang, small }: { value: string; onChange: (v: string) => void; uiLang: "sw" | "en"; small?: boolean }) {
+  const { d } = useLang();
+  return (
+    <select className={`${input} ${small ? "py-2 text-sm" : ""} ${value ? "" : "text-muted/80"}`} value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{d.builder.s2.industryPh}</option>
+      {INDUSTRIES.map((i) => (
+        <option key={i.en} value={i.en}>{i[uiLang]}</option>
+      ))}
+    </select>
+  );
+}
+
+function TargetForm(props: {
+  index: number;
+  showIndex: boolean;
+  value: Target;
+  onChange: (t: Target) => void;
+  onRemove?: () => void;
+  uiLang: "sw" | "en";
+}) {
+  const { d } = useLang();
+  const S = d.builder.s2;
+  const v = props.value;
+  return (
+    <div className={props.showIndex ? "rounded-2xl border border-line p-4 sm:p-5" : ""}>
+      {props.showIndex && (
+        <div className="mb-3 flex items-center justify-between">
+          <p className="text-sm font-bold">{S.targetN} {props.index + 1}</p>
+          {props.onRemove && (
+            <button onClick={props.onRemove} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-red-600">
+              <Trash2 className="h-3.5 w-3.5" /> {S.remove}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="mb-1.5 block text-sm font-semibold">{S.industry}</label>
+          <IndustrySelect value={v.industry} onChange={(x) => props.onChange({ ...v, industry: x })} uiLang={props.uiLang} />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-semibold">{S.company}</label>
+          <input className={input} placeholder={S.companyPh} value={v.company} onChange={(e) => props.onChange({ ...v, company: e.target.value })} />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-sm font-semibold">{S.role}</label>
+          <input className={input} placeholder={S.rolePh} value={v.role} onChange={(e) => props.onChange({ ...v, role: e.target.value })} />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="mb-1.5 block text-sm font-semibold">{S.jd}</label>
+          <textarea className={`${input} min-h-[110px] text-sm`} placeholder={S.jdPh} value={v.jobDescription} onChange={(e) => props.onChange({ ...v, jobDescription: e.target.value })} />
+        </div>
+      </div>
+    </div>
+  );
+}
