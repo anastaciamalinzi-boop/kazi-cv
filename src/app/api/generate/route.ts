@@ -37,7 +37,9 @@ export async function POST(req: Request) {
   if (attempts > MAX_ATTEMPTS) return Response.json({ error: "too_many_attempts" }, { status: 429 });
 
   try {
-    const cv = await generateCv(order.cvText, order.targets[index], lang);
+    // Keep the free-preview profile the customer already saw (first target, same language).
+    const approved = index === 0 && order.preview?.lang === lang ? order.preview : undefined;
+    const cv = await generateCv(order.cvText, order.targets[index], lang, approved);
     await saveResult(order.id, key, cv);
     return Response.json({ key, cv });
   } catch (e) {

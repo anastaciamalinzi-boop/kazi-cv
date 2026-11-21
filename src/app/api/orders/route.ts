@@ -1,7 +1,7 @@
 // Creates an order and sends the mobile money payment prompt to the customer's phone.
 import { OrderInput } from "@/lib/order-input";
 import { priceFor } from "@/lib/pricing";
-import { newOrderId, saveOrder, type Order } from "@/lib/store";
+import { getPreview, newOrderId, saveOrder, type Order } from "@/lib/store";
 import { demoPayments, normalizeTzPhone, paymentsConfigured, requestPayment } from "@/lib/clickpesa";
 
 
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
     createdAt: Date.now(),
     cvText: input.cvText,
     targets: input.targets,
+    preview: (input.previewId && (await getPreview(input.previewId))) || undefined,
   };
 
   if (!order.demo) {

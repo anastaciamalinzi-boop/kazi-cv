@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
+import { ArrowRight, FolderOpen, MessageCircle } from "lucide-react";
 import { LangToggle, useLang } from "./LangProvider";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 font-extrabold tracking-tight text-lg">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-white text-sm">K</span>
+    <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-sm text-white">K</span>
       <span>
         Kazi<span className="text-brand">CV</span>
       </span>
@@ -16,28 +17,59 @@ export function Logo() {
 export function Header({ minimal = false }: { minimal?: boolean }) {
   const { d } = useLang();
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Logo />
-        <nav className="flex items-center gap-5 text-sm font-medium">
+    <>
+      {!minimal && (
+        <div className="bg-ink px-4 py-2.5 text-center text-[13px] text-white">
+          {d.announce}{" "}
+          <Link href="/tengeneza" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-accent">
+            {d.announceCta} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+          <Logo />
           {!minimal && (
-            <div className="hidden items-center gap-6 text-muted md:flex">
-              <Link href="/#how" className="hover:text-ink">{d.nav.how}</Link>
-              <Link href="/#pricing" className="hover:text-ink">{d.nav.pricing}</Link>
-              <Link href="/#faq" className="hover:text-ink">{d.nav.faq}</Link>
-            </div>
+            <nav className="hidden items-center gap-7 text-sm font-medium text-ink/80 lg:flex">
+              <Link href="/#how" className="hover:text-brand">{d.nav.how}</Link>
+              <Link href="/#designs" className="hover:text-brand">{d.nav.designs}</Link>
+              <Link href="/#pricing" className="hover:text-brand">{d.nav.pricing}</Link>
+              <Link href="/#faq" className="hover:text-brand">{d.nav.faq}</Link>
+            </nav>
           )}
-          <LangToggle />
-          {!minimal && (
-            <Link
-              href="/tengeneza"
-              className="hidden rounded-full bg-ink px-4 py-2 text-white transition hover:bg-brand sm:inline-block"
-            >
-              {d.nav.start}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link href="/rudi" className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-ink sm:inline-flex">
+              <FolderOpen className="h-4 w-4" /> {d.nav.retrieve}
             </Link>
-          )}
-        </nav>
-      </div>
-    </header>
+            <LangToggle />
+            {!minimal && (
+              <Link
+                href="/tengeneza"
+                className="hidden rounded-full border-2 border-ink px-4 py-1.5 text-sm font-semibold transition hover:bg-ink hover:text-white sm:inline-block"
+              >
+                {d.nav.start}
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+    </>
+  );
+}
+
+/** Floating WhatsApp help button. Shows only when NEXT_PUBLIC_WHATSAPP_NUMBER is set in Vercel. */
+export function HelpButton() {
+  const { d } = useLang();
+  const number = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER;
+  if (!number) return null;
+  return (
+    <a
+      href={`https://wa.me/${number.replace(/\D/g, "")}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-xl shadow-ink/20 transition hover:bg-brand print:hidden"
+    >
+      <MessageCircle className="h-4 w-4" /> {d.help}
+    </a>
   );
 }

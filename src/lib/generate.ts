@@ -1,9 +1,10 @@
 // This file talks to Claude and turns a rough CV into a polished, targeted one.
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
 import { CvSchema, type CV } from "./cv-schema";
 import type { Lang } from "./pricing";
-import type { Target } from "./store";
+import type { Preview, Target } from "./store";
 
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY automatically
 
@@ -47,7 +48,49 @@ function describeTarget(t: Target) {
     .join("\n");
 }
 
-export async function generateCv(cvText: string, target: Target, lang: Lang): Promise<CV> {
+function textOf(message: Anthropic.Beta.BetaMessage): string {
+  if (message.stop_reason === "refusal") {
+    throw new Error("The AI could not process this CV. Please check the text and try again.");
+  }
+  if (message.stop_reason === "max_tokens") {
+    throw new Error("The CV was too long to finish. Please shorten the input and try again.");
+  }
+  return message.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+}
+
+const PreviewSchema = z.object({
+  fullName: z.string(),
+  headline: z.string(),
+  phone: z.string(),
+  email: z.string(),
+  location: z.string(),
+  summary: z.string(),
+});
+
+/** The free preview: only the name, headline, contact line and profile ("Wasifu"). Small and cheap. */
+export async function generatePreview(cvText: string, target: Target, lang: Lang): Promise<Preview> {
+  const stream = client.beta.messages.stream({
+    model: MODEL,
+    max_tokens: 8000,
+    output_config: { effort: "low", format: betaZodOutputFormat(PreviewSchema) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: `<candidate_cv>\n${cvText}\n</candidate_cv>\n\n<target>\n${describeTarget(target)}\n</target>\n\nWrite the CV language: ${lang}\n\nFor now, write ONLY the candidate's full name, the headline, their contact details exactly as given, and the profile summary, following all the rules above. This is the free preview the candidate sees before paying, so make the summary excellent.`,
+      },
+    ],
+  });
+  const data = PreviewSchema.parse(JSON.parse(textOf(await stream.finalMessage())));
+  return { ...data, lang };
+}
+
+export async function generateCv(cvText: string, target: Target, lang: Lang, approved?: Preview): Promise<CV> {
   const stream = client.beta.messages.stream({
     model: MODEL,
     max_tokens: 32000,
@@ -59,22 +102,14 @@ export async function generateCv(cvText: string, target: Target, lang: Lang): Pr
     messages: [
       {
         role: "user",
-        content: `<candidate_cv>\n${cvText}\n</candidate_cv>\n\n<target>\n${describeTarget(target)}\n</target>\n\nWrite the CV language: ${lang}`,
+        content:
+          `<candidate_cv>\n${cvText}\n</candidate_cv>\n\n<target>\n${describeTarget(target)}\n</target>\n\nWrite the CV language: ${lang}` +
+          (approved
+            ? `\n\n<approved_profile>\nHeadline: ${approved.headline}\nSummary: ${approved.summary}\n</approved_profile>\nThe candidate already saw and paid for this headline and profile summary. Use both exactly as written.`
+            : ""),
       },
     ],
   });
 
-  const message = await stream.finalMessage();
-
-  if (message.stop_reason === "refusal") {
-    throw new Error("The AI could not process this CV. Please check the text and try again.");
-  }
-  if (message.stop_reason === "max_tokens") {
-    throw new Error("The CV was too long to finish. Please shorten the input and try again.");
-  }
-  const text = message.content
-    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
-    .map((b) => b.text)
-    .join("");
-  return CvSchema.parse(JSON.parse(text));
+  return CvSchema.parse(JSON.parse(textOf(await stream.finalMessage())));
 }

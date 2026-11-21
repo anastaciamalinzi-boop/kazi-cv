@@ -5,16 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle, ArrowLeft, ArrowRight, Check, Copy, Download, FileText, Loader2, Lock, Plus,
-  RefreshCw, Smartphone, Trash2, Upload,
+  RefreshCw, Smartphone, Sparkles, Trash2, Upload,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
-import { CvDocument, LetterDocument } from "@/components/CvDocument";
+import { CvDocument, LetterDocument, TEMPLATES, type PartialCv, type Template } from "@/components/CvDocument";
 import type { CV } from "@/lib/cv-schema";
 import { INDUSTRIES } from "@/lib/i18n";
 import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoice, type Plan } from "@/lib/pricing";
 
 type Target = { industry: string; company: string; role: string; jobDescription: string };
+type Preview = { lang: Lang; fullName: string; headline: string; phone: string; email: string; location: string; summary: string };
 type OrderView = {
   id: string;
   plan: Plan;
@@ -24,16 +25,28 @@ type OrderView = {
   demo: boolean;
   phoneEnding: string;
   targets: Target[];
+  preview: Preview | null;
   results: Record<string, CV>;
 };
 type GenState = "idle" | "running" | "error" | "limit";
+type PreviewState =
+  | { status: "idle" | "loading" | "limit" | "failed" }
+  | { status: "ready"; id: string; data: Preview; key: string };
 
 const emptyTarget = (): Target => ({ industry: "", company: "", role: "", jobDescription: "" });
 const targetOk = (t: Target) => Boolean(t.industry || t.company.trim() || t.role.trim());
 const DRAFT_KEY = "kazicv-draft";
+const TEMPLATE_KEY = "kazicv-template";
 
 const input =
   "w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
+
+const previewToCv = (p: Preview): PartialCv => ({
+  fullName: p.fullName,
+  headline: p.headline,
+  summary: p.summary,
+  contact: { phone: p.phone, email: p.email, location: p.location, linkedin: "" },
+});
 
 export function Builder() {
   const { d, lang: uiLang } = useLang();
@@ -45,35 +58,41 @@ export function Builder() {
   const [step, setStep] = useState(0);
   const [cvText, setCvText] = useState("");
   const [plan, setPlan] = useState<Plan>(params.get("plan") === "pack10" ? "pack10" : "single");
-  const [language, setLanguage] = useState<LanguageChoice>(
-    (["sw", "en", "both"] as const).find((l) => l === params.get("lang")) ?? "sw",
-  );
+  const [language, setLanguage] = useState<LanguageChoice>("sw");
   const [targets, setTargets] = useState<Target[]>([emptyTarget()]);
+  const [template, setTemplateState] = useState<Template>("classic");
   const [phone, setPhone] = useState("");
+  const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const [order, setOrder] = useState<OrderView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notFound, setNotFound] = useState(false);
 
-  // Restore an unfinished draft (so a refresh doesn't lose typed text).
+  const setTemplate = (t: Template) => {
+    setTemplateState(t);
+    try { localStorage.setItem(TEMPLATE_KEY, t); } catch {}
+  };
+
+  // Restore an unfinished draft and the chosen design.
   useEffect(() => {
-    if (orderParam) return;
     try {
+      const tpl = localStorage.getItem(TEMPLATE_KEY) as Template | null;
+      if (tpl && TEMPLATES.includes(tpl)) setTemplateState(tpl);
+      if (orderParam) return;
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
         const draft = JSON.parse(raw);
         if (typeof draft.cvText === "string") setCvText(draft.cvText);
         if (Array.isArray(draft.targets) && draft.targets.length) setTargets(draft.targets);
+        if (["sw", "en", "both"].includes(draft.language)) setLanguage(draft.language);
       }
     } catch {}
   }, [orderParam]);
 
   useEffect(() => {
     if (orderParam) return;
-    try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets }));
-    } catch {}
-  }, [cvText, targets, orderParam]);
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets, language })); } catch {}
+  }, [cvText, targets, language, orderParam]);
 
   // Load an existing order from the link (?order=...).
   const loadOrder = useCallback(async (id: string) => {
@@ -91,7 +110,7 @@ export function Builder() {
     if (!orderParam) return;
     loadOrder(orderParam).then((o) => {
       if (!o) return;
-      setStep(o.status === "paid" ? 4 : 3);
+      setStep(o.status === "paid" ? 3 : 2);
     });
   }, [orderParam, loadOrder]);
 
@@ -101,12 +120,36 @@ export function Builder() {
     const timer = setInterval(async () => {
       const o = await loadOrder(order.id);
       if (o?.status === "paid") {
-        setStep(4);
+        setStep(3);
+        window.scrollTo({ top: 0, behavior: "smooth" });
         try { localStorage.removeItem(DRAFT_KEY); } catch {}
       }
     }, 3000);
     return () => clearInterval(timer);
   }, [order, loadOrder]);
+
+  // Free preview: written when the customer reaches step 3 (and again only if their details changed).
+  const previewKey = JSON.stringify([cvText, targets[0], language]);
+  useEffect(() => {
+    if (step !== 2 || order) return;
+    if (preview.status === "loading") return;
+    if (preview.status === "ready" && preview.key === previewKey) return;
+    if (preview.status === "limit") return;
+    setPreview({ status: "loading" });
+    fetch("/api/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cvText, target: targets[0], language }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (res.status === 429) return setPreview({ status: "limit" });
+        if (!res.ok) return setPreview({ status: "failed" });
+        setPreview({ status: "ready", id: data.previewId, data: data.preview, key: previewKey });
+      })
+      .catch(() => setPreview({ status: "failed" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, previewKey, order]);
 
   const price = priceFor(plan, language);
   const go = (n: number) => {
@@ -127,7 +170,14 @@ export function Builder() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, language, phone, cvText, targets: targets.filter(targetOk) }),
+        body: JSON.stringify({
+          plan,
+          language,
+          phone,
+          cvText,
+          targets: targets.filter(targetOk),
+          previewId: preview.status === "ready" ? preview.id : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -164,7 +214,7 @@ export function Builder() {
   if (notFound) {
     return (
       <Shell>
-        <div className="mx-auto max-w-md rounded-2xl border border-line bg-white p-8 text-center">
+        <div className="mx-auto max-w-md rounded-3xl border border-line bg-white p-8 text-center">
           <AlertCircle className="mx-auto h-8 w-8 text-accent" />
           <p className="mt-3 font-semibold">{B.notFound}</p>
           <Link href="/tengeneza" className="mt-6 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
@@ -175,17 +225,17 @@ export function Builder() {
     );
   }
 
+  // What the preview shows: the free preview (before paying) or the saved one (after reload).
+  const shownPreview: Preview | null = order?.preview ?? (preview.status === "ready" ? preview.data : null);
+
   return (
-    <Shell wide={step === 4}>
+    <Shell wide={step >= 2}>
       <Stepper step={step} labels={B.steps} />
 
       {step === 0 && (
         <Card title={B.s1.title} sub={B.s1.sub}>
           <CvInput value={cvText} onChange={setCvText} />
-          <Nav
-            onNext={() => (cvText.trim().length < 150 ? setError(B.s1.tooShort) : go(1))}
-            error={error}
-          />
+          <Nav onNext={() => (cvText.trim().length < 150 ? setError(B.s1.tooShort) : go(1))} error={error} />
         </Card>
       )}
 
@@ -214,146 +264,182 @@ export function Builder() {
               <Plus className="h-4 w-4" /> {B.s2.addTarget} ({targets.length}/{PACK_SIZE})
             </button>
           )}
-          <Nav
-            onBack={() => go(0)}
-            onNext={() => {
-              const filled = targets.filter(targetOk);
-              if (!filled.length) return setError(B.s2.needTarget);
-              setTargets(filled);
-              go(2);
-            }}
-            error={error}
-          />
+
+          <div className="mt-8 border-t border-line pt-6">
+            <p className="text-sm font-semibold">{B.s2.language}</p>
+            <p className="text-xs text-muted">{B.s2.languageNote}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {(["sw", "en", "both"] as const).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLanguage(l)}
+                  className={`rounded-xl border-2 px-3 py-3 text-sm font-semibold transition ${
+                    language === l ? "border-brand bg-brand-soft text-brand" : "border-line bg-white hover:border-ink/20"
+                  }`}
+                >
+                  {d.langNames[l]}
+                </button>
+              ))}
+            </div>
+            {language === "both" && <p className="mt-2 text-xs text-muted">{B.s2.bothNote}</p>}
+          </div>
+
+          {error && <ErrorNote text={error} />}
+          <div className="mt-8 flex items-center justify-between gap-3">
+            <BackButton onClick={() => go(0)} />
+            <button
+              onClick={() => {
+                const filled = targets.filter(targetOk);
+                if (!filled.length) return setError(B.s2.needTarget);
+                setTargets(filled);
+                go(2);
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 font-semibold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark"
+            >
+              <Sparkles className="h-4 w-4" /> {B.s2.nextPreview}
+            </button>
+          </div>
         </Card>
       )}
 
       {step === 2 && (
-        <Card title={B.s3.title} sub={B.s3.sub}>
-          {plan === "pack10" && <p className="mb-3 text-sm font-semibold text-muted">{B.s3.packLang}</p>}
-          <div className="grid gap-3 sm:grid-cols-3">
-            {(["sw", "both", "en"] as const).map((l) => (
-              <button
-                key={l}
-                onClick={() => setLanguage(l)}
-                className={`relative rounded-2xl border-2 p-5 text-left transition ${
-                  language === l ? "border-brand bg-brand-soft" : "border-line bg-white hover:border-ink/20"
-                }`}
-              >
-                {language === l && (
-                  <span className="absolute right-3 top-3 grid h-5 w-5 place-items-center rounded-full bg-brand text-white">
-                    <Check className="h-3 w-3" />
+        <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+          {/* Left: the free preview */}
+          <div className="min-w-0">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{B.s3.title}</h1>
+                <p className="mt-1 max-w-xl text-muted">{B.s3.sub}</p>
+              </div>
+              <TemplatePicker value={template} onChange={setTemplate} label={B.s3.design} />
+            </div>
+
+            {shownPreview ? (
+              <div className="relative max-h-[760px] overflow-hidden rounded-lg">
+                <CvDocument cv={previewToCv(shownPreview)} lang={shownPreview.lang} template={template} locked />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-paper via-paper/80 to-transparent" />
+                <div className="absolute inset-x-0 bottom-8 flex justify-center">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">
+                    <Lock className="h-4 w-4" /> {B.s3.unlockTitle}
                   </span>
-                )}
-                <p className="font-bold">{d.langNames[l]}</p>
-                {plan === "single" ? (
-                  <p className="mt-2 text-xl font-extrabold">{formatTZS(priceFor("single", l))}</p>
-                ) : (
-                  <p className="mt-2 text-sm text-muted">{l === "both" ? `${PACK_SIZE * 2} CVs` : `${PACK_SIZE} CVs`}</p>
-                )}
-                {plan === "single" && l === "both" && <p className="mt-1 text-xs text-muted">{d.pricing.bothNote}</p>}
+                </div>
+              </div>
+            ) : preview.status === "loading" ? (
+              <WritingCard title={B.s3.loading} sub={B.s3.loadingSub} />
+            ) : (
+              <div className="rounded-3xl border border-line bg-white p-8">
+                <AlertCircle className="h-7 w-7 text-accent" />
+                <p className="mt-3 font-semibold">{preview.status === "limit" ? B.s3.limit : B.s3.failed}</p>
+              </div>
+            )}
+            {!order && (
+              <button onClick={() => go(1)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+                <ArrowLeft className="h-4 w-4" /> {B.s3.edit}
               </button>
-            ))}
+            )}
           </div>
-          <div className="mt-6 flex items-center justify-between rounded-2xl bg-ink px-5 py-4 text-white">
-            <span className="text-sm text-white/70">
-              {B.s3.total} · {plan === "pack10" ? d.pricing.pack : d.langNames[language]}
-            </span>
-            <span className="text-2xl font-extrabold">{formatTZS(price)}</span>
-          </div>
-          <Nav onBack={() => go(1)} onNext={() => go(3)} error={error} />
-        </Card>
+
+          {/* Right: unlock & pay */}
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-3xl border border-line bg-white p-6 shadow-sm">
+              {!order && (
+                <>
+                  <p className="text-lg font-extrabold">{B.s3.unlockTitle}</p>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {B.s3.unlockList.map((x) => (
+                      <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" />{x}</li>
+                    ))}
+                  </ul>
+                  <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">
+                    <span className="text-sm text-muted">{plan === "pack10" ? d.pricing.pack : d.langNames[language]}</span>
+                    <span className="text-3xl font-extrabold tracking-tight">{formatTZS(price)}</span>
+                  </div>
+                  <label className="mb-2 mt-5 block text-sm font-semibold">{B.s4.phone}</label>
+                  <div className="flex gap-2">
+                    <span className="grid place-items-center rounded-xl border border-line bg-paper px-3 text-sm font-semibold text-muted">+255</span>
+                    <input
+                      className={input}
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder={B.s4.phonePh}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && pay()}
+                    />
+                  </div>
+                  {error && <ErrorNote text={error} />}
+                  <button
+                    onClick={pay}
+                    disabled={busy}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-brand py-3.5 font-semibold text-white shadow-lg shadow-brand/20 hover:bg-brand-dark disabled:opacity-60"
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+                    {B.s4.pay} {formatTZS(price)}
+                  </button>
+                  <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+                    {["M-Pesa", "Mixx by Yas", "Airtel Money", "HaloPesa"].map((n) => (
+                      <span key={n} className="rounded-full bg-paper px-2.5 py-1 text-[11px] font-semibold text-muted ring-1 ring-line">{n}</span>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-center text-xs text-muted">{B.s4.secure}</p>
+                </>
+              )}
+
+              {order && order.status === "pending" && (
+                <div className="py-4 text-center">
+                  <div className="relative mx-auto grid h-20 w-20 place-items-center">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-brand/15" />
+                    <span className="relative grid h-16 w-16 place-items-center rounded-full bg-brand text-white">
+                      <Smartphone className="h-7 w-7" />
+                    </span>
+                  </div>
+                  <p className="mt-5 text-lg font-extrabold">{B.s4.waiting}</p>
+                  <p className="mx-auto mt-2 text-sm text-muted">
+                    {B.s4.waitingSub} <b className="text-ink">…{order.phoneEnding}</b>. {B.s4.waitingSub2}
+                  </p>
+                  <p className="mt-3 text-2xl font-extrabold">{formatTZS(order.amount)}</p>
+                  <p className="mt-5 inline-flex items-center gap-2 text-sm text-muted">
+                    <Loader2 className="h-4 w-4 animate-spin" /> {B.s4.checking}
+                  </p>
+                  <div className="mt-5">
+                    <button onClick={retryPayment} disabled={busy} className="text-sm font-semibold text-brand hover:underline">
+                      {B.s4.retry}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {order && order.status === "failed" && (
+                <div className="py-4 text-center">
+                  <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
+                  <p className="mt-3 font-semibold">{B.s4.failed}</p>
+                  <button
+                    onClick={retryPayment}
+                    disabled={busy}
+                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-semibold text-white"
+                  >
+                    <RefreshCw className="h-4 w-4" /> {B.s4.retry}
+                  </button>
+                  {error && <ErrorNote text={error} />}
+                </div>
+              )}
+
+              {order?.demo && <p className="mt-4 rounded-xl bg-accent-soft px-4 py-2 text-center text-xs font-semibold">{B.s4.demo}</p>}
+            </div>
+          </aside>
+        </div>
       )}
 
-      {step === 3 && (
-        <Card title={order ? B.s4.waiting : B.s4.title} sub={order ? "" : B.s4.sub}>
-          {!order && (
-            <>
-              <label className="mb-2 block text-sm font-semibold">{B.s4.phone}</label>
-              <div className="flex gap-2">
-                <span className="grid place-items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold text-muted">🇹🇿 +255</span>
-                <input
-                  className={input}
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder={B.s4.phonePh}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && pay()}
-                />
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {["M-Pesa", "Mixx by Yas", "Airtel Money", "HaloPesa"].map((n) => (
-                  <span key={n} className="rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-muted">{n}</span>
-                ))}
-              </div>
-              {error && <ErrorNote text={error} />}
-              <div className="mt-8 flex items-center justify-between gap-3">
-                <button onClick={() => go(2)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
-                  <ArrowLeft className="h-4 w-4" /> {B.back}
-                </button>
-                <button
-                  onClick={pay}
-                  disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 font-semibold text-white shadow-lg shadow-brand/20 hover:bg-brand-dark disabled:opacity-60"
-                >
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                  {B.s4.pay} {formatTZS(price)}
-                </button>
-              </div>
-              <p className="mt-4 text-center text-xs text-muted">{B.s4.secure}</p>
-            </>
-          )}
-
-          {order && order.status === "pending" && (
-            <div className="py-6 text-center">
-              <div className="relative mx-auto grid h-20 w-20 place-items-center">
-                <span className="absolute inset-0 animate-ping rounded-full bg-brand/15" />
-                <span className="relative grid h-16 w-16 place-items-center rounded-full bg-brand text-white">
-                  <Smartphone className="h-7 w-7" />
-                </span>
-              </div>
-              <p className="mx-auto mt-6 max-w-sm text-muted">
-                {B.s4.waitingSub} <b className="text-ink">…{order.phoneEnding}</b>. {B.s4.waitingSub2}
-              </p>
-              <p className="mt-2 text-2xl font-extrabold">{formatTZS(order.amount)}</p>
-              <p className="mt-6 inline-flex items-center gap-2 text-sm text-muted">
-                <Loader2 className="h-4 w-4 animate-spin" /> {B.s4.checking}
-              </p>
-              <div className="mt-6">
-                <button onClick={retryPayment} disabled={busy} className="text-sm font-semibold text-brand hover:underline">
-                  {B.s4.retry}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {order && order.status === "failed" && (
-            <div className="py-6 text-center">
-              <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
-              <p className="mt-3 font-semibold">{B.s4.failed}</p>
-              <button
-                onClick={retryPayment}
-                disabled={busy}
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-semibold text-white"
-              >
-                <RefreshCw className="h-4 w-4" /> {B.s4.retry}
-              </button>
-              {error && <ErrorNote text={error} />}
-            </div>
-          )}
-
-          {order?.demo && <p className="mt-4 rounded-xl bg-accent-soft px-4 py-2 text-center text-xs font-semibold">{B.s4.demo}</p>}
-        </Card>
-      )}
-
-      {step === 4 && order && <Results order={order} setOrder={setOrder} />}
+      {step === 3 && order && <Results order={order} setOrder={setOrder} template={template} setTemplate={setTemplate} />}
     </Shell>
   );
 }
 
 /* ------------------------------ Results ------------------------------ */
 
-function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderView) => void }) {
+function Results({
+  order, setOrder, template, setTemplate,
+}: { order: OrderView; setOrder: (o: OrderView) => void; template: Template; setTemplate: (t: Template) => void }) {
   const { d } = useLang();
   const S = d.builder.s5;
   const langs = langsFor(order.language);
@@ -386,7 +472,7 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
         setGen((g) => ({ ...g, [key]: "error" }));
       }
     },
-    [order, setOrder],
+    [order.id, setOrder],
   );
 
   // Write any CVs that haven't been written yet, two at a time.
@@ -415,7 +501,6 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
   const key = `${active.index}-${active.lang}`;
   const cv = order.results[key];
   const state = gen[key] ?? (cv ? "idle" : "running");
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/tengeneza?order=${order.id}` : "";
 
   function printPdf() {
     if (!cv) return;
@@ -441,14 +526,13 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{S.title}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {S.saveLink}{" "}
-            <span className="break-all font-mono text-xs text-ink">{shareUrl}</span>
-          </p>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{S.title}</h1>
+        <div className="rounded-2xl bg-white px-4 py-2.5 ring-1 ring-line">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{S.orderCode}</p>
+          <p className="font-mono text-lg font-bold tracking-wider">{order.id}</p>
         </div>
       </div>
+      <p className="-mt-3 mb-6 text-sm text-muted">{S.orderCodeNote}</p>
 
       {order.targets.length > 1 && (
         <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1">
@@ -498,12 +582,12 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
 
           {cv && state !== "running" ? (
             <div id="print-area" className="overflow-x-auto">
-              {view === "cv" ? <CvDocument cv={cv} lang={active.lang} /> : <LetterDocument cv={cv} />}
+              {view === "cv" ? <CvDocument cv={cv} lang={active.lang} template={template} /> : <LetterDocument cv={cv} />}
             </div>
           ) : state === "running" ? (
-            <Generating />
+            <WritingCard title={S.generating} sub={S.generatingSub} />
           ) : (
-            <div className="rounded-2xl border border-line bg-white p-10 text-center">
+            <div className="rounded-3xl border border-line bg-white p-10 text-center">
               <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
               <p className="mt-3 font-semibold">{state === "limit" ? S.tooMany : S.failed}</p>
               {state !== "limit" && (
@@ -516,7 +600,12 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-2xl border border-line bg-white p-4">
+          <div className="rounded-3xl border border-line bg-white p-4">
+            {view === "cv" && (
+              <div className="mb-4">
+                <TemplatePicker value={template} onChange={setTemplate} label={S.design} full />
+              </div>
+            )}
             <button
               onClick={printPdf}
               disabled={!cv || state === "running"}
@@ -531,6 +620,7 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
             >
               <FileText className="h-4 w-4" /> {S.word}
             </button>
+            {template !== "classic" && view === "cv" && <p className="mt-1.5 text-center text-[11px] text-muted">{S.wordNote}</p>}
             {view === "letter" && cv && (
               <button
                 onClick={() => {
@@ -554,7 +644,7 @@ function Results({ order, setOrder }: { order: OrderView; setOrder: (o: OrderVie
           </div>
 
           {cv && cv.tips.length > 0 && (
-            <div className="rounded-2xl border border-accent/40 bg-accent-soft p-5">
+            <div className="rounded-3xl border border-accent/40 bg-accent-soft p-5">
               <p className="font-bold">{S.tips}</p>
               <p className="text-xs text-muted">{S.tipsNote}</p>
               <ul className="mt-3 space-y-2 text-sm">
@@ -579,7 +669,7 @@ function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderV
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
-    <div className="rounded-2xl border border-line bg-white p-4">
+    <div className="rounded-3xl border border-line bg-white p-4">
       <p className="font-bold">{S.addNow}</p>
       <p className="text-xs text-muted">
         {PACK_SIZE - order.targets.length} {S.packLeft}
@@ -615,15 +705,36 @@ function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderV
   );
 }
 
-function Generating() {
+/* ------------------------------ Pieces ------------------------------ */
+
+function TemplatePicker({ value, onChange, label, full }: { value: Template; onChange: (t: Template) => void; label: string; full?: boolean }) {
   const { d } = useLang();
   return (
-    <div className="rounded-2xl border border-line bg-white p-8 sm:p-12">
+    <div className={full ? "" : "flex items-center gap-2"}>
+      <p className={`text-xs font-semibold uppercase tracking-wider text-muted ${full ? "mb-2" : ""}`}>{label}</p>
+      <div className={`inline-flex rounded-full bg-white p-1 ring-1 ring-line ${full ? "flex w-full" : ""}`}>
+        {TEMPLATES.map((tpl) => (
+          <button
+            key={tpl}
+            onClick={() => onChange(tpl)}
+            className={`flex-1 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${value === tpl ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+          >
+            {d.designs.names[tpl]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WritingCard({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div className="rounded-3xl border border-line bg-white p-8 sm:p-12">
       <div className="flex items-center gap-3">
         <Loader2 className="h-5 w-5 animate-spin text-brand" />
-        <p className="font-semibold">{d.builder.s5.generating}</p>
+        <p className="font-semibold">{title}</p>
       </div>
-      <p className="mt-1 pl-8 text-sm text-muted">{d.builder.s5.generatingSub}</p>
+      <p className="mt-1 pl-8 text-sm text-muted">{sub}</p>
       <div className="mt-8 animate-pulse space-y-3">
         <div className="h-6 w-1/2 rounded bg-gray-200" />
         <div className="h-3 w-1/3 rounded bg-brand-soft" />
@@ -636,8 +747,6 @@ function Generating() {
   );
 }
 
-/* ------------------------------ Pieces ------------------------------ */
-
 function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <>
@@ -649,7 +758,7 @@ function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }
 
 function Stepper({ step, labels }: { step: number; labels: readonly string[] }) {
   return (
-    <ol className="mb-8 flex items-center gap-2">
+    <ol className="mx-auto mb-8 flex max-w-2xl items-center gap-2">
       {labels.map((l, i) => (
         <li key={l} className="flex flex-1 flex-col gap-2">
           <div className={`h-1.5 rounded-full ${i <= step ? "bg-brand" : "bg-line"}`} />
@@ -680,19 +789,22 @@ function ErrorNote({ text }: { text: string }) {
   );
 }
 
+function BackButton({ onClick }: { onClick: () => void }) {
+  const { d } = useLang();
+  return (
+    <button onClick={onClick} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+      <ArrowLeft className="h-4 w-4" /> {d.builder.back}
+    </button>
+  );
+}
+
 function Nav({ onBack, onNext, error }: { onBack?: () => void; onNext: () => void; error?: string | null }) {
   const { d } = useLang();
   return (
     <>
       {error && <ErrorNote text={error} />}
       <div className="mt-8 flex items-center justify-between">
-        {onBack ? (
-          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
-            <ArrowLeft className="h-4 w-4" /> {d.builder.back}
-          </button>
-        ) : (
-          <span />
-        )}
+        {onBack ? <BackButton onClick={onBack} /> : <span />}
         <button
           onClick={onNext}
           className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-semibold text-white transition hover:bg-brand"
@@ -791,7 +903,8 @@ function PlanToggle({ plan, setPlan }: { plan: Plan; setPlan: (p: Plan) => void 
           onClick={() => setPlan(p)}
           className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${plan === p ? "bg-white shadow-sm ring-1 ring-line" : "text-muted"}`}
         >
-          {p === "single" ? d.builder.s2.single : `${d.builder.s2.pack} · ${formatTZS(50_000)}`}
+          {p === "single" ? d.builder.s2.single : d.builder.s2.pack}
+          <span className="block text-xs font-medium text-muted">{formatTZS(priceFor(p, "sw"))}</span>
         </button>
       ))}
     </div>

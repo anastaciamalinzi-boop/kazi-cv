@@ -36,6 +36,9 @@ body {
     position: absolute;
     inset: 0 auto auto 0;
     width: 210mm;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   #print-area .doc-page {
     box-shadow: none !important;
@@ -43,7 +46,7 @@ body {
     border-radius: 0 !important;
     width: 210mm !important;
     max-width: none !important;
-    padding: 16mm 16mm !important;
+    min-height: 296mm !important;
   }
   .doc-avoid-break {
     break-inside: avoid;

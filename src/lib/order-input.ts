@@ -19,5 +19,6 @@ export const OrderInput = z
     phone: z.string().max(30),
     cvText: z.string().trim().min(150).max(30000),
     targets: z.array(TargetInput).min(1).max(PACK_SIZE),
+    previewId: z.string().max(20).optional(),
   })
   .refine((o) => o.plan === "pack10" || o.targets.length === 1, { message: "single_one_target" });

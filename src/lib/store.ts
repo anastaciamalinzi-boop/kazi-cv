@@ -26,6 +26,18 @@ export type Order = {
   paidAt?: number;
   cvText: string;
   targets: Target[];
+  // The free "Wasifu" preview the customer saw before paying (kept so the final CV matches it).
+  preview?: Preview;
+};
+
+export type Preview = {
+  lang: Lang;
+  fullName: string;
+  headline: string;
+  phone: string;
+  email: string;
+  location: string;
+  summary: string;
 };
 
 const TTL_SECONDS = 60 * 60 * 24 * 30; // keep data 30 days, then delete automatically
@@ -86,6 +98,32 @@ export async function incrAttempts(id: string, key: string): Promise<number> {
   const n = ((kv.get(k) as number) ?? 0) + 1;
   kv.set(k, n);
   return n;
+}
+
+export async function savePreview(id: string, p: Preview) {
+  if (redis) await redis.set(`preview:${id}`, p, { ex: 60 * 60 * 24 * 2 });
+  else kv.set(`preview:${id}`, p);
+}
+
+export async function getPreview(id: string): Promise<Preview | null> {
+  if (!/^[A-Z0-9]{8,20}$/.test(id)) return null;
+  if (redis) return (await redis.get<Preview>(`preview:${id}`)) ?? null;
+  return (kv.get(`preview:${id}`) as Preview) ?? null;
+}
+
+/** Returns true if this visitor may do another free preview today (limits Claude costs). */
+export async function allowFreePreview(visitor: string, limit: number): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const k = `previews:${day}:${visitor}`;
+  let n: number;
+  if (redis) {
+    n = await redis.incr(k);
+    if (n === 1) await redis.expire(k, 60 * 60 * 26);
+  } else {
+    n = ((kv.get(k) as number) ?? 0) + 1;
+    kv.set(k, n);
+  }
+  return n <= limit;
 }
 
 export function newOrderId(): string {
