@@ -13,7 +13,7 @@ import { track } from "@/lib/track-client";
 const industryLabel = (en: string, lang: "sw" | "en") => INDUSTRIES.find((i) => i.en === en)?.[lang] ?? en;
 
 const select =
-  "w-full appearance-none rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
+  "w-full appearance-none rounded-full border border-line bg-card px-4 py-2.5 text-sm font-medium outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 export function JobBoard({ limit, showSearch = false }: { limit?: number; showSearch?: boolean }) {
   const { d, lang } = useLang();
@@ -91,13 +91,13 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
       {jobs === null ? (
         <p className="mt-10 flex items-center gap-2 text-muted"><Loader2 className="h-4 w-4 animate-spin" /> {J.loading}</p>
       ) : jobs.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-muted ring-1 ring-line">{J.collecting}</p>
+        <p className="mt-8 rounded-2xl bg-card p-6 text-muted ring-1 ring-line">{J.collecting}</p>
       ) : shown.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-muted ring-1 ring-line">{J.empty}</p>
+        <p className="mt-8 rounded-2xl bg-card p-6 text-muted ring-1 ring-line">{J.empty}</p>
       ) : (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           {shown.map((j) => (
-            <article key={j.id} className="flex flex-col rounded-3xl bg-white p-5 ring-1 ring-line transition hover:shadow-lg hover:shadow-ink/5 sm:p-6">
+            <article key={j.id} className="flex flex-col rounded-3xl bg-card p-5 ring-1 ring-line transition hover:shadow-lg hover:shadow-ink/5 sm:p-6">
               <div className="flex items-start gap-3">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-base font-extrabold text-brand">
                   {(j.company || j.title).trim().charAt(0).toUpperCase()}
@@ -112,7 +112,7 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                   </span>
                 )}
               </div>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium text-ink/70">
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium text-fg/70">
                 <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-brand" />{regionLabel(j.region, lang)}</span>
                 <span className="inline-flex items-center gap-1"><Briefcase className="h-3.5 w-3.5 text-brand" />{industryLabel(j.industry, lang)}</span>
                 <span className="inline-flex items-center gap-1">
@@ -120,12 +120,12 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                   {j.deadline ? `${J.deadline}: ${j.deadline}` : ago(j.postedAt)}
                 </span>
               </div>
-              <p className="mt-3 flex-1 text-sm leading-relaxed text-ink/75">{j.summary[lang] || j.summary.en}</p>
+              <p className="mt-3 flex-1 text-sm leading-relaxed text-fg/75">{j.summary[lang] || j.summary.en}</p>
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
                   href={`/tengeneza?job=${j.id}`}
                   onClick={() => track("job_click", { industry: j.industry.slice(0, 40), region: j.region.slice(0, 40) })}
-                  className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand"
+                  className="inline-flex items-center gap-2 rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand"
                 >
                   <Sparkles className="h-4 w-4" /> {J.make}
                 </Link>
@@ -133,7 +133,7 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                   href={j.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-ink"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"
                 >
                   {J.read} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -146,7 +146,7 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
 
       {limit && filtered.length > limit && (
         <div className="mt-8 text-center">
-          <Link href="/kazi" className="inline-flex items-center gap-2 rounded-full border-2 border-ink px-6 py-3 font-semibold transition hover:bg-ink hover:text-white">
+          <Link href="/kazi" className="inline-flex items-center gap-2 rounded-full border-2 border-fg px-6 py-3 font-semibold transition hover:bg-fg hover:text-paper">
             {J.seeAll} ({filtered.length}) <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

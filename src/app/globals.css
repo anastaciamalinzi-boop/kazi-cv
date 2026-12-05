@@ -1,10 +1,16 @@
 @import "tailwindcss";
 
 @theme {
+  /* ink = dark surfaces (buttons, dark panels) and text that must stay dark (e.g. on gold buttons) */
   --color-ink: #0f1a17;
+  /* fg = normal text colour (switches to light in dark mode) */
+  --color-fg: #0f1a17;
   --color-muted: #5b6763;
   --color-line: #e4e7e3;
-  --color-paper: #fafaf7;
+  --color-paper: #fafaf7; /* page background */
+  --color-card: #ffffff; /* cards, inputs */
+  --color-soft: #f3f5f4; /* tinted sections */
+  --color-soft2: #e9edeb;
   --color-brand: #0b6e4f;
   --color-brand-dark: #08523b;
   --color-brand-soft: #e6f2ed;
@@ -14,9 +20,43 @@
   --font-doc: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Dark mode: the same names, darker values. Turned on by the "dark" class on <html>. */
+html.dark {
+  color-scheme: dark;
+  --color-ink: #1c2924;
+  --color-fg: #e7ede9;
+  --color-muted: #9aa8a2;
+  --color-line: #27332e;
+  --color-paper: #0b110f;
+  --color-card: #131c19;
+  --color-soft: #0f1714;
+  --color-soft2: #1a2420;
+  --color-brand: #17946b;
+  --color-brand-dark: #12805b;
+  --color-brand-soft: #10291f;
+  --color-accent-soft: #2a2215;
+}
+
+/* CVs and letters are documents: always shown in light colours, like paper. */
+.doc-page {
+  color-scheme: light;
+  --color-ink: #0f1a17;
+  --color-fg: #0f1a17;
+  --color-muted: #5b6763;
+  --color-line: #e4e7e3;
+  --color-brand: #0b6e4f;
+  --color-brand-soft: #e6f2ed;
+  --color-accent-soft: #fdf1df;
+  color: var(--color-ink);
+}
+
+/* Sun icon in dark mode, moon icon in light mode (theme switch). */
+html.dark .light-only { display: none; }
+html.dark .dark-only { display: block; }
+
 body {
   background: var(--color-paper);
-  color: var(--color-ink);
+  color: var(--color-fg);
 }
 
 /* Printing: only the CV/letter is printed, perfectly sized for A4. */
@@ -54,5 +94,6 @@ body {
   html,
   body {
     background: #fff !important;
+    color-scheme: light;
   }
 }

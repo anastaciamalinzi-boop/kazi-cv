@@ -5,7 +5,7 @@ import { Header, Logo } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
 import { CvDocument, MiniCv, TEMPLATES } from "@/components/CvDocument";
 import { formatTZS, PRICES, SINGLE_PRICE } from "@/lib/pricing";
-import { SAMPLE_EN, SAMPLE_SW } from "@/lib/samples";
+import { SAMPLE_EN, SAMPLE_PHOTO, SAMPLE_SW } from "@/lib/samples";
 import { JobBoard } from "@/components/JobBoard";
 import { JobAlerts } from "@/components/JobAlerts";
 import { LogoMark } from "@/components/LogoMark";
@@ -24,10 +24,10 @@ export default function Home() {
   return (
     <>
       <Header />
-      <main className="flex-1 bg-white">
+      <main className="flex-1 bg-card">
         {/* HERO */}
         <section className="mx-auto max-w-6xl px-4 pb-10 pt-14 text-center sm:pt-20">
-          <p className="text-sm font-medium text-ink/70">
+          <p className="text-sm font-medium text-fg/70">
             Pata Kazi <span className="mx-2 text-line">|</span>
             <span className="text-brand">{d.hero.badge}</span>
           </p>
@@ -38,11 +38,11 @@ export default function Home() {
               <span className="relative">{d.hero.titleMark}</span>
             </span>
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-ink/65">{d.hero.sub}</p>
+          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg/65">{d.hero.sub}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/tengeneza"
-              className="group inline-flex items-center gap-2 rounded-full bg-ink px-7 py-3.5 font-semibold text-white transition hover:bg-brand"
+              className="group inline-flex items-center gap-2 rounded-full bg-fg px-7 py-3.5 font-semibold text-paper transition hover:bg-brand"
             >
               {d.hero.cta}
               <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
@@ -52,7 +52,7 @@ export default function Home() {
             </a>
           </div>
           <p className="mt-5 text-sm text-muted">
-            {d.hero.from} <b className="text-ink">{formatTZS(SINGLE_PRICE)}</b> · {d.hero.note}
+            {d.hero.from} <b className="text-fg">{formatTZS(SINGLE_PRICE)}</b> · {d.hero.note}
           </p>
         </section>
 
@@ -62,19 +62,19 @@ export default function Home() {
             <div className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-accent/25 blur-3xl" />
             <div className="relative flex items-end justify-center gap-5">
               <div className="hidden -rotate-3 rounded-md shadow-2xl shadow-black/40 md:block">
-                <MiniCv scale={0.34}><CvDocument cv={sample} lang={lang} template="modern" /></MiniCv>
+                <MiniCv scale={0.34}><CvDocument cv={sample} lang={lang} template="modern" photo={SAMPLE_PHOTO} /></MiniCv>
               </div>
               <div className="z-10 rounded-md shadow-2xl shadow-black/50">
-                <MiniCv scale={0.4} className="hidden sm:block"><CvDocument cv={sample} lang={lang} template="classic" /></MiniCv>
-                <MiniCv scale={0.36} className="sm:hidden"><CvDocument cv={sample} lang={lang} template="classic" /></MiniCv>
+                <MiniCv scale={0.4} className="hidden sm:block"><CvDocument cv={sample} lang={lang} template="classic" photo={SAMPLE_PHOTO} /></MiniCv>
+                <MiniCv scale={0.36} className="sm:hidden"><CvDocument cv={sample} lang={lang} template="classic" photo={SAMPLE_PHOTO} /></MiniCv>
               </div>
               <div className="hidden rotate-3 rounded-md shadow-2xl shadow-black/40 md:block">
                 <MiniCv scale={0.34}><CvDocument cv={sample} lang={lang} template="minimal" /></MiniCv>
               </div>
             </div>
-            <div className="relative mx-auto mt-8 flex max-w-md items-center gap-3 rounded-full bg-white px-5 py-3 text-left text-sm shadow-lg">
+            <div className="relative mx-auto mt-8 flex max-w-md items-center gap-3 rounded-full bg-card px-5 py-3 text-left text-sm shadow-lg">
               <span className="shrink-0 rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{d.showcase.label}</span>
-              <span className="truncate font-medium text-ink/80">{d.showcase.target}</span>
+              <span className="truncate font-medium text-fg/80">{d.showcase.target}</span>
             </div>
           </div>
         </section>
@@ -92,7 +92,7 @@ export default function Home() {
         </section>
 
         {/* JOBS */}
-        <section id="jobs" className="scroll-mt-20 bg-[#f3f5f4] py-20">
+        <section id="jobs" className="scroll-mt-20 bg-soft py-20">
           <div className="mx-auto max-w-6xl px-4">
             <div className="max-w-2xl">
               <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{d.jobs.title}</h2>
@@ -116,7 +116,7 @@ export default function Home() {
             </div>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {d.how.steps.map((s, i) => (
-                <div key={i} className="rounded-3xl bg-[#f3f5f4] p-7">
+                <div key={i} className="rounded-3xl bg-soft p-7">
                   <span className="rounded-full bg-accent-soft px-2.5 py-1 text-xs font-bold text-[#b86e0a]">0{i + 1}</span>
                   <h3 className="mt-5 text-xl font-bold">{s.t}</h3>
                   <p className="mt-2 leading-relaxed text-muted">{s.d}</p>
@@ -127,7 +127,7 @@ export default function Home() {
         </section>
 
         {/* DESIGNS */}
-        <section id="designs" className="scroll-mt-20 bg-[#f3f5f4] py-20">
+        <section id="designs" className="scroll-mt-20 bg-soft py-20">
           <div className="mx-auto max-w-6xl px-4">
             <div className="max-w-2xl">
               <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{d.designs.title}</h2>
@@ -135,10 +135,10 @@ export default function Home() {
             </div>
             <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {TEMPLATES.map((tpl) => (
-                <Link key={tpl} href="/tengeneza" className="group rounded-3xl bg-white p-5 transition hover:shadow-xl hover:shadow-ink/5">
-                  <div className="flex justify-center overflow-hidden rounded-2xl bg-[#e9edeb] px-6 pt-6">
+                <Link key={tpl} href="/tengeneza" className="group rounded-3xl bg-card p-5 transition hover:shadow-xl hover:shadow-ink/5">
+                  <div className="flex justify-center overflow-hidden rounded-2xl bg-soft2 px-6 pt-6">
                     <div className="rounded-t-md shadow-lg transition group-hover:-translate-y-1">
-                      <MiniCv scale={0.32}><CvDocument cv={sample} lang={lang} template={tpl} /></MiniCv>
+                      <MiniCv scale={0.32}><CvDocument cv={sample} lang={lang} template={tpl} photo={tpl === "minimal" ? null : SAMPLE_PHOTO} /></MiniCv>
                     </div>
                   </div>
                   <div className="mt-4 flex items-center justify-between">
@@ -178,14 +178,14 @@ export default function Home() {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="scroll-mt-20 bg-[#f3f5f4] py-20">
+        <section id="pricing" className="scroll-mt-20 bg-soft py-20">
           <div className="mx-auto max-w-4xl px-4">
             <div className="text-center">
               <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{d.pricing.title}</h2>
               <p className="mt-4 text-lg text-muted">{d.pricing.sub}</p>
             </div>
             <div className="mt-12 grid gap-5 md:grid-cols-2">
-              <div className="flex flex-col rounded-3xl bg-white p-8">
+              <div className="flex flex-col rounded-3xl bg-card p-8">
                 <h3 className="text-lg font-bold">{d.pricing.single}</h3>
                 <p className="mt-1 text-sm text-muted">{d.pricing.singleNote}</p>
                 <p className="mt-6 text-5xl font-extrabold tracking-tight">{formatTZS(SINGLE_PRICE)}</p>
@@ -194,7 +194,7 @@ export default function Home() {
                     <li key={x} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" />{x}</li>
                   ))}
                 </ul>
-                <Link href="/tengeneza" className="mt-8 rounded-full bg-ink py-3.5 text-center font-semibold text-white transition hover:bg-brand">
+                <Link href="/tengeneza" className="mt-8 rounded-full bg-fg py-3.5 text-center font-semibold text-paper transition hover:bg-brand">
                   {d.pricing.choose}
                 </Link>
               </div>
@@ -219,7 +219,7 @@ export default function Home() {
             <div className="mt-10 flex flex-wrap items-center justify-center gap-2.5">
               <span className="mr-1 text-sm font-medium text-muted">{d.pricing.payWith}</span>
               {PAY_METHODS.map((m) => (
-                <span key={m.name} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line">
+                <span key={m.name} className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm font-semibold ring-1 ring-line">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
                   {m.name}
                 </span>
@@ -237,7 +237,7 @@ export default function Home() {
                 <details key={f.q} className="group py-5">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-semibold">
                     {f.q}
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f3f5f4] text-xl text-muted transition group-open:rotate-45">+</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-soft text-xl text-muted transition group-open:rotate-45">+</span>
                   </summary>
                   <p className="mt-3 pr-12 leading-relaxed text-muted">{f.a}</p>
                 </details>
@@ -259,7 +259,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-line bg-white py-8">
+      <footer className="border-t border-line bg-card py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-muted sm:flex-row">
           <Logo />
           <p>© 2026 Pata Kazi · {d.footer}</p>

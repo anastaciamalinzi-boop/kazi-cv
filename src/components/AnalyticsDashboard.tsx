@@ -10,7 +10,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 
 function Card({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-3xl bg-white p-6 ring-1 ring-line ${className}`}>
+    <section className={`rounded-3xl bg-card p-6 ring-1 ring-line ${className}`}>
       <h2 className="mb-4 text-lg font-extrabold tracking-tight">{title}</h2>
       {children}
     </section>
@@ -83,7 +83,7 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
           ["Mapato", formatTZS(gross)],
           ["Wageni → wanunuzi", pct(u.paid ?? 0, u.visitors ?? 0)],
         ].map(([l, v], i) => (
-          <div key={l} className={`rounded-2xl p-4 ${i === 4 ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+          <div key={l} className={`rounded-2xl p-4 ${i === 4 ? "bg-ink text-white" : "bg-card ring-1 ring-line"}`}>
             <p className={`text-[11px] font-semibold uppercase tracking-wider ${i === 4 ? "text-white/60" : "text-muted"}`}>{l}</p>
             <p className="mt-1.5 text-2xl font-extrabold tracking-tight">{v}</p>
           </div>

@@ -37,7 +37,7 @@ export async function AffiliateReport({ code }: { code: string }) {
           ["Thamani ya mauzo", formatTZS(total)],
           ["Kamisheni", formatTZS(commission)],
         ].map(([label, value], i) => (
-          <div key={label} className={`rounded-2xl p-5 ${i === 3 ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+          <div key={label} className={`rounded-2xl p-5 ${i === 3 ? "bg-ink text-white" : "bg-card ring-1 ring-line"}`}>
             <p className={`text-xs font-semibold uppercase tracking-wider ${i === 3 ? "text-white/60" : "text-muted"}`}>{label}</p>
             <p className="mt-2 text-2xl font-extrabold tracking-tight">{value}</p>
           </div>
@@ -52,7 +52,7 @@ export async function AffiliateReport({ code }: { code: string }) {
       {monthRows.length === 0 ? (
         <p className="mt-2 text-sm text-muted">Bado hakuna mauzo yaliyolipwa.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-line">
+        <div className="mt-3 overflow-x-auto rounded-2xl bg-card ring-1 ring-line">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-muted">
               <tr><th className="px-4 py-3">Mwezi</th><th className="px-4 py-3">Mauzo</th><th className="px-4 py-3">Thamani</th><th className="px-4 py-3">Kamisheni</th></tr>
@@ -75,7 +75,7 @@ export async function AffiliateReport({ code }: { code: string }) {
       {real.length === 0 ? (
         <p className="mt-2 text-sm text-muted">Hakuna bado.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-2xl bg-white ring-1 ring-line">
+        <div className="mt-3 overflow-x-auto rounded-2xl bg-card ring-1 ring-line">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-muted">
               <tr><th className="px-4 py-3">Tarehe</th><th className="px-4 py-3">Oda</th><th className="px-4 py-3">Bei</th><th className="px-4 py-3">Kamisheni</th></tr>

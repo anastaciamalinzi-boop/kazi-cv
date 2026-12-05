@@ -1,6 +1,10 @@
 // Example CVs shown on the home page. Written by Pata Kazi during testing, from a sample (fictional) CV.
 import type { CV } from "./cv-schema";
 
+// Example photo for the sample CVs: free stock photo from Unsplash (Unsplash License, free for commercial use),
+// https://unsplash.com/photos/a-young-black-man-in-a-suit-and-tie-YGiy_bPfbtM
+export const SAMPLE_PHOTO = "/samples/sample-photo.jpg";
+
 const base = {
   fullName: "Joseph Elias Massawe",
   contact: { phone: "0754 221 908", email: "joseph.massawe@gmail.com", location: "Sinza, Dar es Salaam", linkedin: "" },

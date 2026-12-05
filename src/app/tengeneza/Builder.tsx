@@ -52,7 +52,7 @@ const DRAFT_KEY = "kazicv-draft";
 const TEMPLATE_KEY = "kazicv-template";
 
 const input =
-  "w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
+  "w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 const previewToCv = (p: Preview, lang: Lang): PartialCv => ({
   fullName: p.fullName,
@@ -280,10 +280,10 @@ export function Builder() {
   if (notFound) {
     return (
       <Shell>
-        <div className="mx-auto max-w-md rounded-3xl border border-line bg-white p-8 text-center">
+        <div className="mx-auto max-w-md rounded-3xl border border-line bg-card p-8 text-center">
           <AlertCircle className="mx-auto h-8 w-8 text-accent" />
           <p className="mt-3 font-semibold">{B.notFound}</p>
-          <Link href="/tengeneza" className="mt-6 inline-block rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
+          <Link href="/tengeneza" className="mt-6 inline-block rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-paper">
             {d.hero.cta}
           </Link>
         </div>
@@ -321,7 +321,7 @@ export function Builder() {
               <div className="text-sm">
                 <p className="font-semibold text-brand">{B.s2.jobBanner}</p>
                 <p className="font-bold">{job.title} · {job.company}</p>
-                <p className="mt-1 text-ink/70">{B.s2.jobNote}</p>
+                <p className="mt-1 text-fg/70">{B.s2.jobNote}</p>
               </div>
             </div>
           )}
@@ -358,7 +358,7 @@ export function Builder() {
                   key={l}
                   onClick={() => setLanguage(l)}
                   className={`rounded-xl border-2 px-3 py-3 text-sm font-semibold transition ${
-                    language === l ? "border-brand bg-brand-soft text-brand" : "border-line bg-white hover:border-ink/20"
+                    language === l ? "border-brand bg-brand-soft text-brand" : "border-line bg-card hover:border-fg/20"
                   }`}
                 >
                   {d.langNames[l]}
@@ -405,7 +405,7 @@ export function Builder() {
                     <button
                       key={l}
                       onClick={() => setPreviewLang(l)}
-                      className={`rounded-full px-4 py-2 text-sm font-semibold ${activePreviewLang === l ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line"}`}
+                      className={`rounded-full px-4 py-2 text-sm font-semibold ${activePreviewLang === l ? "bg-brand text-white" : "bg-card text-muted ring-1 ring-line"}`}
                     >
                       {d.langNames[l]}
                     </button>
@@ -425,7 +425,7 @@ export function Builder() {
                 />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-paper via-paper/80 to-transparent" />
                 <div className="absolute inset-x-0 bottom-8 flex justify-center">
-                  <span className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-fg px-4 py-2 text-sm font-semibold text-paper shadow-lg">
                     <Lock className="h-4 w-4" /> {B.s3.unlockTitle}
                   </span>
                 </div>
@@ -433,13 +433,13 @@ export function Builder() {
             ) : preview.status === "loading" ? (
               <WritingCard title={B.s3.loading} sub={B.s3.loadingSub} />
             ) : (
-              <div className="rounded-3xl border border-line bg-white p-8">
+              <div className="rounded-3xl border border-line bg-card p-8">
                 <AlertCircle className="h-7 w-7 text-accent" />
                 <p className="mt-3 font-semibold">{preview.status === "limit" ? B.s3.limit : B.s3.failed}</p>
               </div>
             )}
             {!order && (
-              <button onClick={() => go(1)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+              <button onClick={() => go(1)} className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
                 <ArrowLeft className="h-4 w-4" /> {B.s3.edit}
               </button>
             )}
@@ -447,7 +447,7 @@ export function Builder() {
 
           {/* Right: unlock & pay */}
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-3xl border border-line bg-white p-6 shadow-sm">
+            <div className="rounded-3xl border border-line bg-card p-6 shadow-sm">
               {!order && (
                 <>
                   <p className="text-lg font-extrabold">{B.s3.unlockTitle}</p>
@@ -473,7 +473,7 @@ export function Builder() {
                       onKeyDown={(e) => e.key === "Enter" && pay()}
                     />
                   </div>
-                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-ink/75">
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-fg/75">
                     <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
                     {B.s4.optIn}
                   </label>
@@ -505,7 +505,7 @@ export function Builder() {
                   </div>
                   <p className="mt-5 text-lg font-extrabold">{B.s4.waiting}</p>
                   <p className="mx-auto mt-2 text-sm text-muted">
-                    {B.s4.waitingSub} <b className="text-ink">…{order.phoneEnding}</b>. {B.s4.waitingSub2}
+                    {B.s4.waitingSub} <b className="text-fg">…{order.phoneEnding}</b>. {B.s4.waitingSub2}
                   </p>
                   <p className="mt-3 text-2xl font-extrabold">{formatTZS(order.amount)}</p>
                   <p className="mt-5 inline-flex items-center gap-2 text-sm text-muted">
@@ -649,7 +649,7 @@ function Results({
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{S.title}</h1>
-        <div className="rounded-2xl bg-white px-4 py-2.5 ring-1 ring-line">
+        <div className="rounded-2xl bg-card px-4 py-2.5 ring-1 ring-line">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{S.orderCode}</p>
           <p className="font-mono text-lg font-bold tracking-wider">{order.id}</p>
         </div>
@@ -665,7 +665,7 @@ function Results({
                 key={i}
                 onClick={() => setActive({ index: i, lang: active.lang })}
                 className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                  active.index === i ? "border-ink bg-ink text-white" : "border-line bg-white hover:border-ink/30"
+                  active.index === i ? "border-fg bg-fg text-paper" : "border-line bg-card hover:border-fg/30"
                 }`}
               >
                 {done ? <Check className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -684,17 +684,17 @@ function Results({
                 <button
                   key={l}
                   onClick={() => setActive({ ...active, lang: l })}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold ${active.lang === l ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line"}`}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold ${active.lang === l ? "bg-brand text-white" : "bg-card text-muted ring-1 ring-line"}`}
                 >
                   {d.langNames[l]}
                 </button>
               ))}
-            <div className="ml-auto inline-flex rounded-full bg-white p-1 ring-1 ring-line">
+            <div className="ml-auto inline-flex rounded-full bg-card p-1 ring-1 ring-line">
               {(["cv", "letter"] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${view === v ? "bg-ink text-white" : "text-muted"}`}
+                  className={`rounded-full px-4 py-1.5 text-sm font-semibold ${view === v ? "bg-fg text-paper" : "text-muted"}`}
                 >
                   {v === "cv" ? S.cv : S.letter}
                 </button>
@@ -713,11 +713,11 @@ function Results({
           ) : state === "running" ? (
             <WritingCard title={S.generating} sub={S.generatingSub} />
           ) : (
-            <div className="rounded-3xl border border-line bg-white p-10 text-center">
+            <div className="rounded-3xl border border-line bg-card p-10 text-center">
               <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
               <p className="mt-3 font-semibold">{state === "limit" ? S.tooMany : S.failed}</p>
               {state !== "limit" && (
-                <button onClick={() => run(active.index, active.lang)} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
+                <button onClick={() => run(active.index, active.lang)} className="mt-5 rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-paper">
                   {S.tryAgain}
                 </button>
               )}
@@ -726,7 +726,7 @@ function Results({
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="rounded-3xl border border-line bg-white p-4">
+          <div className="rounded-3xl border border-line bg-card p-4">
             {view === "cv" && (
               <div className="mb-4">
                 <TemplatePicker value={template} onChange={setTemplate} label={S.design} full />
@@ -747,7 +747,7 @@ function Results({
             <button
               onClick={downloadWord}
               disabled={!cv || state === "running"}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-ink/30 disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-fg/30 disabled:opacity-50"
             >
               <FileText className="h-4 w-4" /> {S.word}
             </button>
@@ -760,7 +760,7 @@ function Results({
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-ink/30"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-line py-3 font-semibold hover:border-fg/30"
               >
                 <Copy className="h-4 w-4" /> {copied ? S.copied : S.copy}
               </button>
@@ -768,7 +768,7 @@ function Results({
             <button
               onClick={() => run(active.index, active.lang, true)}
               disabled={!cv || state === "running"}
-              className="mt-3 flex w-full items-center justify-center gap-2 py-1 text-sm font-semibold text-muted hover:text-ink disabled:opacity-50"
+              className="mt-3 flex w-full items-center justify-center gap-2 py-1 text-sm font-semibold text-muted hover:text-fg disabled:opacity-50"
             >
               <RefreshCw className="h-3.5 w-3.5" /> {S.regenerate}
             </button>
@@ -801,7 +801,7 @@ function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderV
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
-    <div className="rounded-3xl border border-line bg-white p-4">
+    <div className="rounded-3xl border border-line bg-card p-4">
       <p className="font-bold">{S.addNow}</p>
       <p className="text-xs text-muted">
         {PACK_SIZE - order.targets.length} {S.packLeft}
@@ -829,7 +829,7 @@ function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderV
           setErr(null);
           setOrder(await res.json());
         }}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-ink py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-fg py-2.5 text-sm font-semibold text-paper disabled:opacity-60"
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {S.create}
       </button>
@@ -843,12 +843,12 @@ function PhotoToggle({ on, setOn, label }: { on: boolean; setOn: (v: boolean) =>
   return (
     <button
       onClick={() => setOn(!on)}
-      className="inline-flex items-center gap-2.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold ring-1 ring-line"
+      className="inline-flex items-center gap-2.5 rounded-full bg-card px-3 py-1.5 text-sm font-semibold ring-1 ring-line"
       role="switch"
       aria-checked={on}
     >
       <span className={`relative h-5 w-9 rounded-full transition ${on ? "bg-brand" : "bg-line"}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-card shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
       {label}
     </button>
@@ -912,12 +912,12 @@ function TemplatePicker({ value, onChange, label, full }: { value: Template; onC
   return (
     <div className={full ? "" : "flex items-center gap-2"}>
       <p className={`text-xs font-semibold uppercase tracking-wider text-muted ${full ? "mb-2" : ""}`}>{label}</p>
-      <div className={`inline-flex rounded-full bg-white p-1 ring-1 ring-line ${full ? "flex w-full" : ""}`}>
+      <div className={`inline-flex rounded-full bg-card p-1 ring-1 ring-line ${full ? "flex w-full" : ""}`}>
         {TEMPLATES.map((tpl) => (
           <button
             key={tpl}
             onClick={() => onChange(tpl)}
-            className={`flex-1 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${value === tpl ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+            className={`flex-1 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${value === tpl ? "bg-fg text-paper" : "text-muted hover:text-fg"}`}
           >
             {d.designs.names[tpl]}
           </button>
@@ -929,18 +929,18 @@ function TemplatePicker({ value, onChange, label, full }: { value: Template; onC
 
 function WritingCard({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="rounded-3xl border border-line bg-white p-8 sm:p-12">
+    <div className="rounded-3xl border border-line bg-card p-8 sm:p-12">
       <div className="flex items-center gap-3">
         <Loader2 className="h-5 w-5 animate-spin text-brand" />
         <p className="font-semibold">{title}</p>
       </div>
       <p className="mt-1 pl-8 text-sm text-muted">{sub}</p>
       <div className="mt-8 animate-pulse space-y-3">
-        <div className="h-6 w-1/2 rounded bg-gray-200" />
+        <div className="h-6 w-1/2 rounded bg-line" />
         <div className="h-3 w-1/3 rounded bg-brand-soft" />
         <div className="h-px w-full bg-line" />
         {[100, 92, 96, 70, 0, 85, 90, 60, 0, 95, 80].map((w, i) =>
-          w ? <div key={i} className="h-2.5 rounded bg-gray-100" style={{ width: `${w}%` }} /> : <div key={i} className="h-3" />,
+          w ? <div key={i} className="h-2.5 rounded bg-line" style={{ width: `${w}%` }} /> : <div key={i} className="h-3" />,
         )}
       </div>
     </div>
@@ -962,7 +962,7 @@ function Stepper({ step, labels }: { step: number; labels: readonly string[] }) 
       {labels.map((l, i) => (
         <li key={l} className="flex flex-1 flex-col gap-2">
           <div className={`h-1.5 rounded-full ${i <= step ? "bg-brand" : "bg-line"}`} />
-          <span className={`hidden text-xs font-semibold sm:block ${i === step ? "text-ink" : "text-muted"}`}>
+          <span className={`hidden text-xs font-semibold sm:block ${i === step ? "text-fg" : "text-muted"}`}>
             {i + 1}. {l}
           </span>
         </li>
@@ -973,7 +973,7 @@ function Stepper({ step, labels }: { step: number; labels: readonly string[] }) 
 
 function Card({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-line bg-white p-6 shadow-sm sm:p-8">
+    <div className="rounded-3xl border border-line bg-card p-6 shadow-sm sm:p-8">
       <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
       {sub && <p className="mt-1.5 text-muted">{sub}</p>}
       <div className="mt-6">{children}</div>
@@ -983,7 +983,7 @@ function Card({ title, sub, children }: { title: string; sub?: string; children:
 
 function ErrorNote({ text }: { text: string }) {
   return (
-    <p className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p className="mt-4 flex items-start gap-2 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-600">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {text}
     </p>
   );
@@ -992,7 +992,7 @@ function ErrorNote({ text }: { text: string }) {
 function BackButton({ onClick }: { onClick: () => void }) {
   const { d } = useLang();
   return (
-    <button onClick={onClick} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+    <button onClick={onClick} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
       <ArrowLeft className="h-4 w-4" /> {d.builder.back}
     </button>
   );
@@ -1007,7 +1007,7 @@ function Nav({ onBack, onNext, error }: { onBack?: () => void; onNext: () => voi
         {onBack ? <BackButton onClick={onBack} /> : <span />}
         <button
           onClick={onNext}
-          className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-semibold text-white transition hover:bg-brand"
+          className="inline-flex items-center gap-2 rounded-full bg-fg px-6 py-3 font-semibold text-paper transition hover:bg-brand"
         >
           {d.builder.next} <ArrowRight className="h-4 w-4" />
         </button>
@@ -1101,7 +1101,7 @@ function PlanToggle({ plan, setPlan }: { plan: Plan; setPlan: (p: Plan) => void 
         <button
           key={p}
           onClick={() => setPlan(p)}
-          className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${plan === p ? "bg-white shadow-sm ring-1 ring-line" : "text-muted"}`}
+          className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${plan === p ? "bg-card shadow-sm ring-1 ring-line" : "text-muted"}`}
         >
           {p === "single" ? d.builder.s2.single : d.builder.s2.pack}
           <span className="block text-xs font-medium text-muted">{formatTZS(priceFor(p, "sw"))}</span>

@@ -19,7 +19,15 @@ export const viewport: Viewport = { themeColor: "#0b6e4f" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="sw" className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
+    <html lang="sw" suppressHydrationWarning className={`${jakarta.variable} ${inter.variable} h-full antialiased`}>
+      <head>
+        {/* Apply the saved light/dark choice (or the phone's setting) before the page shows, so it never flashes. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("pk_theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col font-sans">
         <LangProvider>
           {children}

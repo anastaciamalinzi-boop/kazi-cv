@@ -8,7 +8,7 @@ import { REGIONS } from "@/lib/regions";
 import { track } from "@/lib/track-client";
 
 const field =
-  "w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
+  "w-full rounded-xl border border-line bg-card px-4 py-2.5 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 export function JobAlerts() {
   const { d, lang } = useLang();
@@ -50,7 +50,7 @@ export function JobAlerts() {
           <Check className="h-5 w-5 text-accent" /> {A.done}
         </p>
       ) : (
-        <div className="mt-6 grid gap-2.5 text-ink sm:grid-cols-2">
+        <div className="mt-6 grid gap-2.5 text-fg sm:grid-cols-2">
           <input className={field} inputMode="tel" placeholder={A.phone} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
           <input className={field} type="email" placeholder={A.email} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           <select className={field} value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })}>

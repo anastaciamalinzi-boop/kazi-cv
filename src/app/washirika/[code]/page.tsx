@@ -14,7 +14,7 @@ async function PartnerContent({ params, searchParams }: Props) {
   const [{ code }, { key }] = await Promise.all([params, searchParams]);
   const expected = isAffiliate(code) ? partnerKey(code) : null;
   if (!expected || key !== expected) {
-    return <p className="rounded-2xl bg-white p-6 ring-1 ring-line">Kiungo hiki si sahihi.</p>;
+    return <p className="rounded-2xl bg-card p-6 ring-1 ring-line">Kiungo hiki si sahihi.</p>;
   }
   const a = AFFILIATES[code];
   return (

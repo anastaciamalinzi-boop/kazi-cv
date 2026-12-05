@@ -19,7 +19,7 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
   const { key, days: d } = await searchParams;
   const secret = process.env.ADMIN_SECRET;
   if (!secret || key !== secret) {
-    return <p className="rounded-2xl bg-white p-6 ring-1 ring-line">Ukurasa huu unahitaji ufunguo sahihi.</p>;
+    return <p className="rounded-2xl bg-card p-6 ring-1 ring-line">Ukurasa huu unahitaji ufunguo sahihi.</p>;
   }
   const days = RANGES.some(([n]) => String(n) === d) ? Number(d) : 7;
   const h = await headers();
@@ -29,12 +29,12 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-line">
+        <div className="inline-flex rounded-full bg-card p-1 ring-1 ring-line">
           {RANGES.map(([n, label]) => (
             <Link
               key={n}
               href={`/admin?key=${k}&days=${n}`}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${n === days ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${n === days ? "bg-fg text-paper" : "text-muted hover:text-fg"}`}
             >
               {label}
             </Link>
@@ -52,7 +52,7 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
         {Object.entries(AFFILIATES).map(([code, a]) => (
           <section key={code}>
             <h3 className="text-xl font-extrabold tracking-tight">{a.name}</h3>
-            <div className="mt-3 space-y-2 rounded-2xl bg-white p-5 text-sm ring-1 ring-line">
+            <div className="mt-3 space-y-2 rounded-2xl bg-card p-5 text-sm ring-1 ring-line">
               <p><span className="font-semibold">Kiungo cha kushiriki (kwa wafuasi wao):</span> <span className="font-mono">{origin}/{code}</span></p>
               <p className="break-all"><span className="font-semibold">Ukurasa wao wa ripoti (wape wao tu):</span> <span className="font-mono">{origin}/washirika/{code}?key={partnerKey(code)}</span></p>
             </div>
