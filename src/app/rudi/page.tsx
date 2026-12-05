@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, FolderOpen } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
+import { track } from "@/lib/track-client";
 
 export default function Retrieve() {
   const { d } = useLang();
@@ -15,6 +16,7 @@ export default function Retrieve() {
   function open() {
     const c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!/^(PK|KC)[A-Z0-9]{16}$/.test(c)) return setError(true);
+    track("retrieve");
     router.push(`/tengeneza?order=${c}`);
   }
 

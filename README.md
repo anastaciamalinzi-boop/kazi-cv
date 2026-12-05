@@ -63,3 +63,15 @@ new advert by industry and region (`src/lib/jobs.ts`); only new adverts are proc
 stays small. Listings refresh at most every 6 hours, triggered by visitors, and old or expired
 adverts are removed after 45 days. Every listing links back to the original advert.
 To add or remove a source, edit `SOURCES` in `src/lib/jobs.ts`, and check that site's robots.txt and terms first.
+
+## Payments (Snippe)
+
+Set `SNIPPE_API_KEY` and `SNIPPE_WEBHOOK_SECRET` in Vercel. Snippe is then used automatically
+(`src/lib/payments.ts`); ClickPesa remains as an alternative if only its keys are set.
+
+## Partners (affiliates)
+
+Partners are listed in `src/lib/affiliates-config.ts` (e.g. Hamasika TV, 50%). Each gets a short link
+(`/hamasika`) that tags visitors for 30 days; paid orders from tagged visitors earn the partner's commission.
+Set `ADMIN_SECRET` in Vercel, then open `/admin?key=<ADMIN_SECRET>` to see all partners, their links and
+sales per month, plus a private report link to give each partner.

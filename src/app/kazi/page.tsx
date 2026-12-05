@@ -2,6 +2,7 @@
 // All job listings, with search and filters.
 import { Header } from "@/components/Header";
 import { JobBoard } from "@/components/JobBoard";
+import { JobAlerts } from "@/components/JobAlerts";
 import { useLang } from "@/components/LangProvider";
 
 export default function JobsPage() {
@@ -15,6 +16,9 @@ export default function JobsPage() {
           <p className="mt-3 max-w-2xl text-lg text-muted">{d.jobs.sub}</p>
           <div className="mt-8">
             <JobBoard showSearch />
+          </div>
+          <div className="mt-12">
+            <JobAlerts />
           </div>
         </div>
       </main>

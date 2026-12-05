@@ -12,6 +12,7 @@ import { useLang } from "@/components/LangProvider";
 import { CvDocument, LetterDocument, TEMPLATES, type PartialCv, type Template } from "@/components/CvDocument";
 import type { CV } from "@/lib/cv-schema";
 import { INDUSTRIES } from "@/lib/i18n";
+import { device as deviceType, source as visitSource, track, visitorId } from "@/lib/track-client";
 import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoice, type Plan } from "@/lib/pricing";
 
 type Target = { industry: string; company: string; role: string; jobDescription: string };
@@ -88,6 +89,12 @@ export function Builder() {
   const [showPhoto, setShowPhoto] = useState(true);
   const [job, setJob] = useState<JobInfo | null>(null);
   const [previewLang, setPreviewLang] = useState<Lang | null>(null);
+  const [optIn, setOptIn] = useState(false);
+
+  // Analytics: someone opened the CV builder.
+  useEffect(() => {
+    if (!orderParam) track("builder_start");
+  }, [orderParam]);
   const [phone, setPhone] = useState("");
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -125,6 +132,7 @@ export function Builder() {
       .then((j: JobInfo | null) => {
         if (!j) return;
         setJob(j);
+        track("job_cv_start");
         setPlan("single");
         const desc = [
           j.summary.en,
@@ -197,6 +205,7 @@ export function Builder() {
         if (res.status === 429) return setPreview({ status: "limit" });
         if (!res.ok) return setPreview({ status: "failed" });
         setPreview({ status: "ready", id: data.previewId, data: data.preview, key: previewKey });
+        track("preview_viewed", { lang: language });
       })
       .catch(() => setPreview({ status: "failed" }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -229,6 +238,10 @@ export function Builder() {
           targets: targets.filter(targetOk),
           previewId: preview.status === "ready" ? preview.id : undefined,
           photo: photo ?? undefined,
+          vid: visitorId(),
+          source: visitSource(),
+          device: deviceType(),
+          marketingOptIn: optIn,
         }),
       });
       const data = await res.json();
@@ -249,6 +262,7 @@ export function Builder() {
 
   async function retryPayment() {
     if (!order) return;
+    track("pay_retry");
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/orders/${order.id}`, {
@@ -291,7 +305,11 @@ export function Builder() {
         <Card title={B.s1.title} sub={B.s1.sub}>
           <CvInput value={cvText} onChange={setCvText} />
           <PhotoInput value={photo} onChange={setPhoto} />
-          <Nav onNext={() => (cvText.trim().length < 150 ? setError(B.s1.tooShort) : go(1))} error={error} />
+          <Nav onNext={() => {
+              if (cvText.trim().length < 150) return setError(B.s1.tooShort);
+              track("cv_added", { photo: photo ? "yes" : "no" });
+              go(1);
+            }} error={error} />
         </Card>
       )}
 
@@ -358,6 +376,7 @@ export function Builder() {
                 const filled = targets.filter(targetOk);
                 if (!filled.length) return setError(B.s2.needTarget);
                 setTargets(filled);
+                track("target_set", { plan, lang: language, from_job: job ? "yes" : "no" });
                 go(2);
               }}
               className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3.5 font-semibold text-white shadow-lg shadow-brand/20 transition hover:bg-brand-dark"
@@ -454,6 +473,10 @@ export function Builder() {
                       onKeyDown={(e) => e.key === "Enter" && pay()}
                     />
                   </div>
+                  <label className="mt-3 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-ink/75">
+                    <input type="checkbox" checked={optIn} onChange={(e) => setOptIn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
+                    {B.s4.optIn}
+                  </label>
                   {error && <ErrorNote text={error} />}
                   <button
                     onClick={pay}
@@ -564,6 +587,7 @@ function Results({
         const fresh = await fetch(`/api/orders/${order.id}`, { cache: "no-store" }).then((r) => r.json());
         setOrder(fresh);
         setGen((g) => ({ ...g, [key]: "idle" }));
+        track("cv_ready", { lang, rewrite: regenerate ? "yes" : "no" });
       } catch {
         setGen((g) => ({ ...g, [key]: "error" }));
       }
@@ -602,6 +626,7 @@ function Results({
     if (!cv) return;
     const prev = document.title;
     document.title = `${cv.fullName.replace(/\s+/g, "_")}_${view === "cv" ? "CV" : "Cover_Letter"}_${active.lang.toUpperCase()}`;
+    track("download_pdf", { template, lang: active.lang, doc: view, photo: showPhoto && order.photo ? "yes" : "no" });
     window.print();
     document.title = prev;
   }
@@ -609,6 +634,7 @@ function Results({
   async function downloadWord() {
     if (!cv) return;
     const { cvToDocx } = await import("@/lib/docx-export");
+    track("download_word", { lang: active.lang, photo: showPhoto && order.photo ? "yes" : "no" });
     const blob = await cvToDocx(cv, active.lang, showPhoto ? order.photo : null);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -730,6 +756,7 @@ function Results({
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(cv.coverLetter);
+                  track("copy_letter");
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1500);
                 }}

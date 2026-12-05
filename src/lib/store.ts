@@ -29,6 +29,12 @@ export type Order = {
   // The free "Wasifu" preview the customer saw before paying (kept so the final CV matches it).
   preview?: Preview;
   photo?: string;
+  paymentRef?: string; // the payment provider's reference for the latest attempt
+  payAttempt?: number;
+  ref?: string; // partner (affiliate) code, e.g. "hamasika"
+  vid?: string; // anonymous visitor id (for the analytics funnel)
+  source?: string; // where the visitor came from (WhatsApp, Google, Hamasika TV...)
+  device?: string;
 };
 
 export type Profile = { headline: string; summary: string };

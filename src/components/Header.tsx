@@ -1,5 +1,7 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { AFFILIATES, REF_COOKIE, isAffiliate } from "@/lib/affiliates-config";
 import { ArrowRight, FolderOpen, MessageCircle } from "lucide-react";
 import { LangToggle, useLang } from "./LangProvider";
 import { LogoMark } from "./LogoMark";
@@ -15,12 +17,25 @@ export function Logo() {
   );
 }
 
+/** Name of the partner whose link this visitor came from (read from the cookie), if any. */
+function usePartnerName() {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    const code = document.cookie.match(new RegExp(`(?:^|;\\s*)${REF_COOKIE}=([a-z0-9]+)`))?.[1];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser cookie once on load
+    if (isAffiliate(code)) setName(AFFILIATES[code].name);
+  }, []);
+  return name;
+}
+
 export function Header({ minimal = false }: { minimal?: boolean }) {
   const { d } = useLang();
+  const partner = usePartnerName();
   return (
     <>
       {!minimal && (
         <div className="bg-ink px-4 py-2.5 text-center text-[13px] text-white">
+          {partner && <b className="mr-1 text-accent">{d.welcome.replace("{name}", partner)} 👋</b>}
           {d.announce}{" "}
           <Link href="/tengeneza" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-accent">
             {d.announceCta} <ArrowRight className="h-3.5 w-3.5" />

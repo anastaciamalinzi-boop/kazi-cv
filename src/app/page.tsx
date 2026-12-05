@@ -7,6 +7,7 @@ import { CvDocument, MiniCv, TEMPLATES } from "@/components/CvDocument";
 import { formatTZS, PRICES, SINGLE_PRICE } from "@/lib/pricing";
 import { SAMPLE_EN, SAMPLE_SW } from "@/lib/samples";
 import { JobBoard } from "@/components/JobBoard";
+import { JobAlerts } from "@/components/JobAlerts";
 import { LogoMark } from "@/components/LogoMark";
 
 const PAY_METHODS = [
@@ -99,6 +100,9 @@ export default function Home() {
             </div>
             <div className="mt-8">
               <JobBoard limit={6} />
+            </div>
+            <div className="mt-10">
+              <JobAlerts />
             </div>
           </div>
         </section>

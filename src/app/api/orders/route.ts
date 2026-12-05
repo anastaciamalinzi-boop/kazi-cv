@@ -2,7 +2,10 @@
 import { OrderInput } from "@/lib/order-input";
 import { priceFor } from "@/lib/pricing";
 import { getPreview, newOrderId, saveOrder, type Order } from "@/lib/store";
-import { demoPayments, normalizeTzPhone, paymentsConfigured, requestPayment } from "@/lib/clickpesa";
+import { demoPayments, normalizeTzPhone, paymentsConfigured, startPayment } from "@/lib/payments";
+import { refFromRequest } from "@/lib/affiliates";
+import { saveOrderSummary, track } from "@/lib/analytics";
+import { addSubscriber } from "@/lib/subscribers";
 
 
 export async function POST(req: Request) {
@@ -31,11 +34,15 @@ export async function POST(req: Request) {
     targets: input.targets,
     preview: (input.previewId && (await getPreview(input.previewId))) || undefined,
     photo: input.photo,
+    ref: refFromRequest(req),
+    vid: input.vid,
+    source: input.source,
+    device: input.device,
   };
 
   if (!order.demo) {
     try {
-      await requestPayment({ amount: order.amount, orderReference: order.id, phone });
+      await startPayment(order, new URL(req.url).origin);
     } catch (e) {
       console.error(e);
       return Response.json({ error: "payment_request_failed" }, { status: 502 });
@@ -43,5 +50,13 @@ export async function POST(req: Request) {
   }
 
   await saveOrder(order);
+  // Analytics and the opt-in contact list must never block a sale.
+  await Promise.all([
+    saveOrderSummary(order),
+    order.vid ? track({ event: "order_created", vid: order.vid, props: { plan: order.plan, lang: order.language } }) : null,
+    input.marketingOptIn
+      ? addSubscriber({ phone, email: order.preview?.email ?? "", industry: order.targets[0]?.industry ?? "", region: "", source: "checkout", lang: order.language, consentAt: new Date().toISOString() })
+      : null,
+  ]).catch((e) => console.error("[analytics]", e));
   return Response.json({ id: order.id, amount: order.amount, demo: order.demo });
 }

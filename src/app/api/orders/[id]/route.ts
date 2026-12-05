@@ -2,7 +2,7 @@
 import { TargetInput } from "@/lib/order-input";
 import { langsFor, PACK_SIZE } from "@/lib/pricing";
 import { getOrder, getResults, resultKey, saveOrder, type Order } from "@/lib/store";
-import { checkPayment, requestPayment } from "@/lib/clickpesa";
+import { checkPayment, markFailed, markPaid, startPayment } from "@/lib/payments";
 
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -11,19 +11,14 @@ async function refreshStatus(order: Order): Promise<Order> {
   if (order.status !== "pending") return order;
   if (order.demo) {
     // Demo: pretend the customer approved the payment after 4 seconds.
-    if (Date.now() - order.createdAt > 4000) {
-      order.status = "paid";
-      order.paidAt = Date.now();
-      await saveOrder(order);
-    }
+    if (Date.now() - order.createdAt > 4000) await markPaid(order);
     return order;
   }
   try {
-    const state = await checkPayment(order.id, order.amount);
-    if (state !== "pending") {
-      order.status = state;
-      if (state === "paid") order.paidAt = Date.now();
-      await saveOrder(order);
+    const state = await checkPayment(order);
+    if (state === "paid") await markPaid(order);
+    else if (state === "failed") {
+      await markFailed(order);
     }
   } catch (e) {
     console.error(e);
@@ -71,12 +66,7 @@ export async function POST(req: Request, { params }: Ctx) {
       order.createdAt = Date.now();
     } else {
       try {
-        // ClickPesa needs a unique reference per attempt, so we create a new order id.
-        const { newOrderId } = await import("@/lib/store");
-        const fresh = { ...order, id: newOrderId(), createdAt: Date.now() };
-        await requestPayment({ amount: fresh.amount, orderReference: fresh.id, phone: fresh.phone });
-        await saveOrder(fresh);
-        return Response.json(await publicView(fresh));
+        await startPayment(order, new URL(req.url).origin);
       } catch (e) {
         console.error(e);
         return Response.json({ error: "payment_request_failed" }, { status: 502 });

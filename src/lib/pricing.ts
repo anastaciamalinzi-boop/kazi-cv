@@ -7,7 +7,7 @@ export type Plan = "single" | "pack10";
 
 export const PRICES = {
   // One CV costs the same in any language. "both" = the same CV in Kiswahili AND English.
-  single: { sw: 5_000, en: 5_000, both: 5_000 },
+  single: { sw: 4_900, en: 4_900, both: 4_900 },
   pack10: 30_000,
 } as const;
 

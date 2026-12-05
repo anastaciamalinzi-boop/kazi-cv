@@ -7,6 +7,7 @@ export const t = {
     brandTag: "Pata kazi nzuri, kwa kutumia CV sahihi.",
     announce: "Mpya: angalia Wasifu wako BURE kabla ya kulipa.",
     announceCta: "Jaribu sasa",
+    welcome: "Karibu, mfuasi wa {name}!",
     nav: { jobs: "Nafasi za kazi", how: "Inavyofanya kazi", designs: "Miundo", pricing: "Bei", faq: "Maswali", retrieve: "CV zangu", start: "Tengeneza CV" },
     hero: {
       badge: "Kwa wanaotafuta kazi Tanzania",
@@ -20,7 +21,7 @@ export const t = {
     },
     showcase: { label: "Mfano halisi", target: "Afisa Huduma kwa Wateja → CRDB Bank" },
     stats: [
-      { big: "TZS 5,000", small: "kwa CV moja, lugha yoyote" },
+      { big: "TZS 4,900", small: "kwa CV moja, lugha yoyote" },
       { big: "Dakika 2", small: "CV yako mpya inakuwa tayari" },
       { big: "PDF + Word", small: "tayari kutuma kwa barua pepe au WhatsApp" },
       { big: "Bure", small: "angalia Wasifu wako kabla ya kulipa" },
@@ -60,7 +61,7 @@ export const t = {
       singleNote: "Kiswahili, Kiingereza au zote mbili. Bei ni ileile.",
       pack: "Kifurushi cha CV 10",
       packNote: "CV 10 kwa kampuni au sekta 10 tofauti. Tumia ndani ya siku 30.",
-      save: "Okoa TZS 20,000",
+      save: "Okoa TZS 19,000",
       perCv: "kwa CV",
       best: "Thamani bora",
       includes: ["Angalia Wasifu bure kabla ya kulipa", "CV iliyolengwa kazi husika", "Barua ya maombi (cover letter)", "Miundo 3, na picha ukipenda · PDF na Word", "Ushauri binafsi wa kuboresha"],
@@ -70,7 +71,7 @@ export const t = {
     faq: {
       title: "Maswali yanayoulizwa mara nyingi",
       items: [
-        { q: "Naweza kuona CV kabla ya kulipa?", a: "Ndiyo. Tunaandika Wasifu wako (sehemu ya juu ya CV) bure ili uone ubora wake. Ukipenda, unalipa TZS 5,000 kufungua CV kamili na barua ya maombi." },
+        { q: "Naweza kuona CV kabla ya kulipa?", a: "Ndiyo. Tunaandika Wasifu wako (sehemu ya juu ya CV) bure ili uone ubora wake. Ukipenda, unalipa TZS 4,900 kufungua CV kamili na barua ya maombi." },
         { q: "Je, CV yangu inahifadhiwa?", a: "CV yako inatumika kutengeneza CV mpya tu na inafutwa moja kwa moja baada ya siku 30. Hatuiuzi wala kuishiriki." },
         { q: "Itachukua muda gani?", a: "Wasifu wa bure huchukua sekunde chache. CV kamili huchukua dakika 1 hadi 2 baada ya malipo." },
         { q: "Kama sijaridhika na matokeo?", a: "Unaweza kuomba iandikwe upya mara mbili bila malipo ya ziada kwa kila CV, na kubadilisha muundo wakati wowote." },
@@ -100,6 +101,19 @@ export const t = {
       note: "Matangazo yanatoka JobWebTanzania na AjiraYako. Thibitisha taarifa kwenye tangazo la asili kabla ya kuomba. Pata Kazi haiajiri wala haitoi kazi hizi.",
       requirements: "Mahitaji makuu",
       count: "kazi",
+    },
+    alerts: {
+      title: "Pata nafasi mpya za kazi kwenye WhatsApp",
+      sub: "Tutakutumia nafasi mpya zinazolingana na sekta na mkoa wako. Bure.",
+      phone: "Namba ya WhatsApp",
+      email: "Barua pepe (si lazima)",
+      anyIndustry: "Sekta yoyote",
+      anyRegion: "Mkoa wowote",
+      consent: "Nakubali kupokea ujumbe kuhusu nafasi za kazi na huduma za Pata Kazi. Naweza kujiondoa wakati wowote kwa kujibu STOP.",
+      submit: "Nijulishe",
+      done: "Asante! Tutakutumia nafasi mpya zinazokufaa.",
+      badPhone: "Namba si sahihi. Mfano: 0712 345 678",
+      needConsent: "Tafadhali kubali kupokea ujumbe ili tuweze kukutumia nafasi.",
     },
     final: { title: "Kazi yako ijayo inaanza na CV bora.", sub: "Angalia Wasifu wako bure sasa. Inachukua dakika moja." },
     retrieve: {
@@ -193,7 +207,8 @@ export const t = {
         demo: "Hali ya majaribio: hakuna pesa halisi itakayokatwa.",
         unavailable: "Malipo hayapatikani kwa sasa. Tafadhali jaribu baadaye.",
         requestFailed: "Hatukuweza kutuma ombi la malipo. Hakikisha namba ni sahihi na ujaribu tena.",
-        secure: "Malipo salama kupitia ClickPesa",
+        secure: "Malipo salama kwa simu",
+        optIn: "Nitumie nafasi mpya za kazi za sekta yangu kwenye WhatsApp/SMS. Naweza kujiondoa wakati wowote.",
       },
       s5: {
         title: "CV yako mpya iko tayari",
@@ -228,6 +243,7 @@ export const t = {
     brandTag: "Land a great job with the right CV.",
     announce: "New: see your profile FREE before you pay.",
     announceCta: "Try it now",
+    welcome: "Welcome, {name} viewer!",
     nav: { jobs: "Jobs", how: "How it works", designs: "Designs", pricing: "Pricing", faq: "FAQ", retrieve: "My CVs", start: "Create CV" },
     hero: {
       badge: "For job seekers in Tanzania",
@@ -241,7 +257,7 @@ export const t = {
     },
     showcase: { label: "Real example", target: "Customer Service Officer → CRDB Bank" },
     stats: [
-      { big: "TZS 5,000", small: "per CV, any language" },
+      { big: "TZS 4,900", small: "per CV, any language" },
       { big: "2 minutes", small: "until your new CV is ready" },
       { big: "PDF + Word", small: "ready to send by email or WhatsApp" },
       { big: "Free", small: "see your profile before you pay" },
@@ -281,7 +297,7 @@ export const t = {
       singleNote: "Kiswahili, English or both. Same price.",
       pack: "10-CV package",
       packNote: "10 CVs for 10 different companies or industries. Use within 30 days.",
-      save: "Save TZS 20,000",
+      save: "Save TZS 19,000",
       perCv: "per CV",
       best: "Best value",
       includes: ["See your profile free before paying", "CV targeted to the job", "Cover letter", "3 designs, with your photo if you like · PDF and Word", "Personal improvement tips"],
@@ -291,7 +307,7 @@ export const t = {
     faq: {
       title: "Frequently asked questions",
       items: [
-        { q: "Can I see the CV before paying?", a: "Yes. We write your profile (the top of the CV) for free so you can judge the quality. If you like it, pay TZS 5,000 to unlock the full CV and cover letter." },
+        { q: "Can I see the CV before paying?", a: "Yes. We write your profile (the top of the CV) for free so you can judge the quality. If you like it, pay TZS 4,900 to unlock the full CV and cover letter." },
         { q: "Is my CV stored?", a: "Your CV is only used to create your new CV and is deleted automatically after 30 days. We never sell or share it." },
         { q: "How long does it take?", a: "The free profile takes a few seconds. The full CV takes 1 to 2 minutes after payment." },
         { q: "What if I'm not happy with the result?", a: "You can ask for a rewrite twice per CV at no extra cost, and switch designs any time." },
@@ -321,6 +337,19 @@ export const t = {
       note: "Adverts come from JobWebTanzania and AjiraYako. Check the details on the original advert before applying. Pata Kazi does not hire for or offer these jobs.",
       requirements: "Key requirements",
       count: "jobs",
+    },
+    alerts: {
+      title: "Get new job openings on WhatsApp",
+      sub: "We'll send you new openings that match your industry and region. Free.",
+      phone: "WhatsApp number",
+      email: "Email (optional)",
+      anyIndustry: "Any industry",
+      anyRegion: "Any region",
+      consent: "I agree to receive messages about job openings and Pata Kazi services. I can unsubscribe any time by replying STOP.",
+      submit: "Notify me",
+      done: "Thank you! We'll send you openings that suit you.",
+      badPhone: "Invalid number. Example: 0712 345 678",
+      needConsent: "Please agree to receive messages so we can send you openings.",
     },
     final: { title: "Your next job starts with a better CV.", sub: "See your profile free now. It takes a minute." },
     retrieve: {
@@ -414,7 +443,8 @@ export const t = {
         demo: "Demo mode: no real money will be charged.",
         unavailable: "Payments are unavailable right now. Please try later.",
         requestFailed: "We couldn't send the payment request. Check the number and try again.",
-        secure: "Secure payment via ClickPesa",
+        secure: "Secure mobile payment",
+        optIn: "Send me new jobs in my field on WhatsApp/SMS. I can unsubscribe any time.",
       },
       s5: {
         title: "Your new CV is ready",

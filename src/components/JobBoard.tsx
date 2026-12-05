@@ -8,6 +8,7 @@ import { useLang } from "./LangProvider";
 import { INDUSTRIES } from "@/lib/i18n";
 import { regionLabel } from "@/lib/regions";
 import type { Job } from "@/lib/jobs";
+import { track } from "@/lib/track-client";
 
 const industryLabel = (en: string, lang: "sw" | "en") => INDUSTRIES.find((i) => i.en === en)?.[lang] ?? en;
 
@@ -123,6 +124,7 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
                   href={`/tengeneza?job=${j.id}`}
+                  onClick={() => track("job_click", { industry: j.industry.slice(0, 40), region: j.region.slice(0, 40) })}
                   className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand"
                 >
                   <Sparkles className="h-4 w-4" /> {J.make}
