@@ -12,6 +12,7 @@
     "@anthropic-ai/sdk": "^1.11.0",
     "@upstash/redis": "^1.41.0",
     "docx": "^9.16.0",
+    "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.76.0",
     "mammoth": "^1.13.0",
     "next": "16.4.6",

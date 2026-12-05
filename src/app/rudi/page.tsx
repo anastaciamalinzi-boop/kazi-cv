@@ -14,7 +14,7 @@ export default function Retrieve() {
 
   function open() {
     const c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (!/^KC[A-Z0-9]{16}$/.test(c)) return setError(true);
+    if (!/^(PK|KC)[A-Z0-9]{16}$/.test(c)) return setError(true);
     router.push(`/tengeneza?order=${c}`);
   }
 

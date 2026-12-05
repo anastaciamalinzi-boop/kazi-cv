@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { generateCv } from "@/lib/generate";
 import { langsFor } from "@/lib/pricing";
-import { getOrder, getResults, incrAttempts, resultKey, saveResult } from "@/lib/store";
+import { getOrder, getResults, incrAttempts, profileFor, resultKey, saveResult } from "@/lib/store";
 
 export const maxDuration = 300; // allow up to 5 minutes
 
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
 
   try {
     // Keep the free-preview profile the customer already saw (first target, same language).
-    const approved = index === 0 && order.preview?.lang === lang ? order.preview : undefined;
+    const approved = index === 0 ? profileFor(order.preview, lang) : undefined;
     const cv = await generateCv(order.cvText, order.targets[index], lang, approved);
     await saveResult(order.id, key, cv);
     return Response.json({ key, cv });

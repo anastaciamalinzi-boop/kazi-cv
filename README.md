@@ -1,4 +1,6 @@
-# KaziCV: AI CV generator for Tanzanian job seekers
+# Pata Kazi: AI CV generator for Tanzanian job seekers
+
+*Pata kazi nzuri, kwa kutumia CV sahihi.*
 
 Customers upload or type their CV, choose a target industry/company, pay by mobile money,
 and get a polished CV + cover letter (Kiswahili, English or both) to download as PDF or Word.
@@ -52,3 +54,12 @@ npm run dev
 
 Open http://localhost:3000. Without ClickPesa keys it runs in **demo mode** (payments are simulated).
 To make real CVs locally, create a file named `.env.local` with `ANTHROPIC_API_KEY=your-key`.
+
+## Job listings
+
+The home page and `/kazi` show recent job adverts collected from the public RSS feeds of
+JobWebTanzania and AjiraYako (both allow automated access in their robots.txt). Claude sorts each
+new advert by industry and region (`src/lib/jobs.ts`); only new adverts are processed, so the cost
+stays small. Listings refresh at most every 6 hours, triggered by visitors, and old or expired
+adverts are removed after 45 days. Every listing links back to the original advert.
+To add or remove a source, edit `SOURCES` in `src/lib/jobs.ts`, and check that site's robots.txt and terms first.

@@ -6,6 +6,8 @@ import { useLang } from "@/components/LangProvider";
 import { CvDocument, MiniCv, TEMPLATES } from "@/components/CvDocument";
 import { formatTZS, PRICES, SINGLE_PRICE } from "@/lib/pricing";
 import { SAMPLE_EN, SAMPLE_SW } from "@/lib/samples";
+import { JobBoard } from "@/components/JobBoard";
+import { LogoMark } from "@/components/LogoMark";
 
 const PAY_METHODS = [
   { name: "M-Pesa", color: "#e60000" },
@@ -25,7 +27,7 @@ export default function Home() {
         {/* HERO */}
         <section className="mx-auto max-w-6xl px-4 pb-10 pt-14 text-center sm:pt-20">
           <p className="text-sm font-medium text-ink/70">
-            KaziCV <span className="mx-2 text-line">|</span>
+            Pata Kazi <span className="mx-2 text-line">|</span>
             <span className="text-brand">{d.hero.badge}</span>
           </p>
           <h1 className="mx-auto mt-5 max-w-4xl text-[42px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-6xl md:text-7xl">
@@ -85,6 +87,19 @@ export default function Home() {
                 <p className="mt-1.5 text-sm leading-snug text-muted">{s.small}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* JOBS */}
+        <section id="jobs" className="scroll-mt-20 bg-[#f3f5f4] py-20">
+          <div className="mx-auto max-w-6xl px-4">
+            <div className="max-w-2xl">
+              <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{d.jobs.title}</h2>
+              <p className="mt-4 text-lg text-muted">{d.jobs.sub}</p>
+            </div>
+            <div className="mt-8">
+              <JobBoard limit={6} />
+            </div>
           </div>
         </section>
 
@@ -231,6 +246,7 @@ export default function Home() {
         <section className="px-4 pb-20">
           <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] bg-ink px-6 py-14 text-center text-white sm:py-20">
             <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-brand/40 blur-3xl" />
+            <LogoMark size={56} className="relative mx-auto mb-6" />
             <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-5xl">{d.final.title}</h2>
             <p className="relative mt-4 text-lg text-white/70">{d.final.sub}</p>
             <Link href="/tengeneza" className="relative mt-8 inline-flex items-center gap-2 rounded-full bg-accent px-7 py-3.5 font-semibold text-ink hover:brightness-95">
@@ -242,7 +258,7 @@ export default function Home() {
       <footer className="border-t border-line bg-white py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-muted sm:flex-row">
           <Logo />
-          <p>© 2026 KaziCV · {d.footer}</p>
+          <p>© 2026 Pata Kazi · {d.footer}</p>
         </div>
       </footer>
     </>

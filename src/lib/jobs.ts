@@ -1,0 +1,265 @@
+// Job listings: collected from public RSS feeds of Tanzanian job sites (which publish them for sharing),
+// sorted by Claude into industry + region, and shown on the home page with a link back to the original advert.
+// Only NEW adverts are sent to Claude, so the cost stays small.
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { XMLParser } from "fast-xml-parser";
+import { Redis } from "@upstash/redis";
+import { z } from "zod";
+import { INDUSTRIES } from "./i18n";
+import { ALL_REGION_VALUES, OUTSIDE_TZ } from "./regions";
+
+export type Job = {
+  id: string;
+  source: string;
+  url: string;
+  title: string;
+  company: string;
+  industry: string; // English name from INDUSTRIES
+  region: string; // from REGIONS (or a special value)
+  deadline: string; // YYYY-MM-DD or ""
+  positions: number;
+  summary: { sw: string; en: string };
+  requirements: string[];
+  postedAt: string; // ISO date
+};
+
+// The feeds we read. Both sites allow automated access in their robots.txt.
+const SOURCES = [
+  {
+    name: "JobWebTanzania",
+    feeds: [
+      "https://www.jobwebtanzania.com/feed/",
+      "https://www.jobwebtanzania.com/feed/?paged=2",
+      "https://www.jobwebtanzania.com/feed/?paged=3",
+    ],
+  },
+  { name: "AjiraYako", feeds: ["https://ajirayako.co.tz/job-category/nafasi-za-ajira/feed/"] },
+];
+
+const USER_AGENT = "Mozilla/5.0 (compatible; PataKaziBot/1.0; job listings with links back to the source)";
+const STALE_AFTER_MS = 6 * 60 * 60 * 1000; // refresh at most every 6 hours
+const MAX_NEW_PER_REFRESH = 40;
+const KEEP_DAYS = 45;
+const MAX_JOBS = 300;
+
+/* ------------------------------ storage ------------------------------ */
+
+const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+const redis = url && token ? new Redis({ url, token }) : null;
+const g = globalThis as unknown as { __jobs?: Map<string, unknown> };
+const mem = (g.__jobs ??= new Map<string, unknown>());
+
+async function kvGet<T>(k: string): Promise<T | null> {
+  return redis ? ((await redis.get<T>(k)) ?? null) : ((mem.get(k) as T) ?? null);
+}
+async function kvSet(k: string, v: unknown) {
+  if (redis) await redis.set(k, v);
+  else mem.set(k, v);
+}
+async function takeLock(): Promise<boolean> {
+  if (redis) return (await redis.set("jobs:lock", "1", { nx: true, ex: 600 })) === "OK";
+  if (mem.get("jobs:lock")) return false;
+  mem.set("jobs:lock", true);
+  setTimeout(() => mem.delete("jobs:lock"), 600_000);
+  return true;
+}
+async function releaseLock() {
+  if (redis) await redis.del("jobs:lock");
+  else mem.delete("jobs:lock");
+}
+
+export async function getJobs(): Promise<{ jobs: Job[]; updatedAt: number }> {
+  const [jobs, meta] = await Promise.all([kvGet<Job[]>("jobs:list"), kvGet<{ updatedAt: number }>("jobs:meta")]);
+  return { jobs: jobs ?? [], updatedAt: meta?.updatedAt ?? 0 };
+}
+
+export async function getJob(id: string): Promise<Job | null> {
+  const { jobs } = await getJobs();
+  return jobs.find((j) => j.id === id) ?? null;
+}
+
+export function isStale(updatedAt: number) {
+  return Date.now() - updatedAt > STALE_AFTER_MS;
+}
+
+/* ------------------------------ reading the feeds ------------------------------ */
+
+type RawItem = { id: string; source: string; url: string; title: string; text: string; postedAt: string };
+
+const stripHtml = (s: string) =>
+  s
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#8211;|&#8212;/g, "-")
+    .replace(/&#8217;|&#8216;/g, "'")
+    .replace(/&#\d+;|&[a-z]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+async function idFor(link: string) {
+  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(link));
+  return Array.from(new Uint8Array(buf).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function readFeeds(): Promise<RawItem[]> {
+  const parser = new XMLParser({ ignoreAttributes: true, processEntities: true });
+  const out: RawItem[] = [];
+  for (const src of SOURCES) {
+    for (const feed of src.feeds) {
+      try {
+        const res = await fetch(feed, { headers: { "User-Agent": USER_AGENT }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) continue;
+        const xml = parser.parse(await res.text());
+        const raw = xml?.rss?.channel?.item ?? [];
+        const items = Array.isArray(raw) ? raw : [raw];
+        for (const it of items) {
+          const link = String(it.link ?? "").trim();
+          if (!link.startsWith("http")) continue;
+          const body = stripHtml(String(it["content:encoded"] ?? it.description ?? ""));
+          out.push({
+            id: await idFor(link),
+            source: src.name,
+            url: link,
+            title: stripHtml(String(it.title ?? "")),
+            text: body.slice(0, 2500),
+            postedAt: new Date(it.pubDate ?? Date.now()).toISOString(),
+          });
+        }
+      } catch (e) {
+        console.error("[jobs] feed failed", feed, e);
+      }
+    }
+  }
+  return out;
+}
+
+/* ------------------------------ sorting with Claude ------------------------------ */
+
+const client = new Anthropic();
+
+const industryNames = INDUSTRIES.map((i) => i.en) as [string, ...string[]];
+
+const ClassifiedSchema = z.object({
+  jobs: z.array(
+    z.object({
+      ref: z.string(),
+      isJobAdvert: z.boolean(),
+      title: z.string(),
+      company: z.string(),
+      industry: z.enum(industryNames),
+      region: z.enum(ALL_REGION_VALUES),
+      deadline: z.string().describe("Application deadline as YYYY-MM-DD, or empty string if not stated"),
+      positions: z.number().int(),
+      summary_sw: z.string(),
+      summary_en: z.string(),
+      requirements: z.array(z.string()),
+    }),
+  ),
+});
+
+const CLASSIFY_SYSTEM = `You sort job adverts from Tanzanian job websites for a job board.
+For each advert:
+- isJobAdvert: true only for a real job vacancy (or a post announcing several vacancies at one employer). False for news, interview lists, "names called for work", scholarships, tips articles, etc.
+- title: the clean job title only (e.g. "Senior Accountant"). If the post announces several different positions at one employer, write "Various positions".
+- company: the employer's name.
+- industry: the single best match from the allowed list.
+- region: the Tanzanian region where the job is based. Use "Zanzibar" for Unguja/Pemba. Use "Mikoa mbalimbali" if several regions or nationwide, "Haijabainishwa" if not stated, "Nje ya Tanzania" if the job is outside Tanzania.
+- deadline: YYYY-MM-DD if a deadline is stated, else "".
+- positions: number of open posts (1 if not stated).
+- summary_sw / summary_en: one short, plain sentence (max 25 words) describing the role, in Kiswahili and in English. Write in your own words.
+- requirements: up to 5 key requirements (qualifications, experience, skills), short phrases in your own words, in English.
+Never invent facts that are not in the advert.`;
+
+type Classified = z.infer<typeof ClassifiedSchema>["jobs"][number];
+
+async function classify(batch: RawItem[]): Promise<Classified[]> {
+  const listing = batch
+    .map((b) => `<advert ref="${b.id}">\nTitle: ${b.title}\nText: ${b.text}\n</advert>`)
+    .join("\n\n");
+  const stream = client.beta.messages.stream({
+    model: "claude-opus-5-5",
+    max_tokens: 16000,
+    output_config: { effort: "low", format: betaZodOutputFormat(ClassifiedSchema) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: CLASSIFY_SYSTEM,
+    messages: [{ role: "user", content: `Sort these ${batch.length} adverts. Return one entry per advert, using its ref.\n\n${listing}` }],
+  });
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason !== "end_turn") throw new Error(`classify stopped: ${msg.stop_reason}`);
+  const text = msg.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+  return ClassifiedSchema.parse(JSON.parse(text)).jobs;
+}
+
+/* ------------------------------ refresh ------------------------------ */
+
+function stillOpen(j: Job) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (j.deadline && /^\d{4}-\d{2}-\d{2}$/.test(j.deadline) && j.deadline < today) return false;
+  return Date.now() - new Date(j.postedAt).getTime() < KEEP_DAYS * 86_400_000;
+}
+
+/** Reads the feeds, sorts any new adverts, and saves the list. Safe to call often: it locks and skips if busy. */
+export async function refreshJobs(): Promise<{ added: number; total: number } | null> {
+  if (!(await takeLock())) return null;
+  try {
+    const { jobs: existing } = await getJobs();
+    const rejected = new Set((await kvGet<string[]>("jobs:rejected")) ?? []);
+    const known = new Set(existing.map((j) => j.id));
+
+    const seen = new Set<string>();
+    const fresh = (await readFeeds())
+      .filter((r) => !known.has(r.id) && !rejected.has(r.id) && !seen.has(r.id) && seen.add(r.id))
+      .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
+      .slice(0, MAX_NEW_PER_REFRESH);
+
+    const added: Job[] = [];
+    for (let i = 0; i < fresh.length; i += 10) {
+      const batch = fresh.slice(i, i + 10);
+      try {
+        const results = await classify(batch);
+        for (const raw of batch) {
+          const c = results.find((r) => r.ref === raw.id);
+          if (!c || !c.isJobAdvert || c.region === OUTSIDE_TZ) {
+            rejected.add(raw.id);
+            continue;
+          }
+          added.push({
+            id: raw.id,
+            source: raw.source,
+            url: raw.url,
+            title: c.title || raw.title,
+            company: c.company,
+            industry: c.industry,
+            region: c.region,
+            deadline: /^\d{4}-\d{2}-\d{2}$/.test(c.deadline) ? c.deadline : "",
+            positions: Math.max(1, c.positions || 1),
+            summary: { sw: c.summary_sw, en: c.summary_en },
+            requirements: c.requirements.slice(0, 5),
+            postedAt: raw.postedAt,
+          });
+        }
+      } catch (e) {
+        console.error("[jobs] classify failed", e);
+      }
+    }
+
+    const all = [...added, ...existing]
+      .filter(stillOpen)
+      .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
+      .slice(0, MAX_JOBS);
+    await kvSet("jobs:list", all);
+    await kvSet("jobs:rejected", Array.from(rejected).slice(-1000));
+    await kvSet("jobs:meta", { updatedAt: Date.now() });
+    return { added: added.length, total: all.length };
+  } finally {
+    await releaseLock();
+  }
+}

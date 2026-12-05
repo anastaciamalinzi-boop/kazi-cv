@@ -4,7 +4,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { CvSchema, type CV } from "./cv-schema";
 import type { Lang } from "./pricing";
-import type { Preview, Target } from "./store";
+import type { Preview, Profile, Target } from "./store";
 
 const client = new Anthropic(); // reads ANTHROPIC_API_KEY automatically
 
@@ -63,15 +63,18 @@ function textOf(message: Anthropic.Beta.BetaMessage): string {
 
 const PreviewSchema = z.object({
   fullName: z.string(),
-  headline: z.string(),
   phone: z.string(),
   email: z.string(),
   location: z.string(),
-  summary: z.string(),
+  sw_headline: z.string(),
+  sw_summary: z.string(),
+  en_headline: z.string(),
+  en_summary: z.string(),
 });
 
-/** The free preview: only the name, headline, contact line and profile ("Wasifu"). Small and cheap. */
-export async function generatePreview(cvText: string, target: Target, lang: Lang): Promise<Preview> {
+/** The free preview: only the name, contact line, and headline + profile ("Wasifu") in each chosen language. */
+export async function generatePreview(cvText: string, target: Target, langs: Lang[]): Promise<Preview> {
+  const wanted = langs.map((l) => (l === "sw" ? "Kiswahili (sw_headline, sw_summary)" : "English (en_headline, en_summary)")).join(" and ");
   const stream = client.beta.messages.stream({
     model: MODEL,
     max_tokens: 8000,
@@ -82,15 +85,18 @@ export async function generatePreview(cvText: string, target: Target, lang: Lang
     messages: [
       {
         role: "user",
-        content: `<candidate_cv>\n${cvText}\n</candidate_cv>\n\n<target>\n${describeTarget(target)}\n</target>\n\nWrite the CV language: ${lang}\n\nFor now, write ONLY the candidate's full name, the headline, their contact details exactly as given, and the profile summary, following all the rules above. This is the free preview the candidate sees before paying, so make the summary excellent.`,
+        content: `<candidate_cv>\n${cvText}\n</candidate_cv>\n\n<target>\n${describeTarget(target)}\n</target>\n\nFor now, write ONLY the candidate's full name, their contact details exactly as given, and the headline and profile summary in ${wanted}, following all the rules above. If both languages are requested, the two versions must say the same thing, each written naturally in its own language (not a word-for-word translation). Leave the fields of any language not requested as "". This is the free preview the candidate sees before paying, so make the summary excellent.`,
       },
     ],
   });
-  const data = PreviewSchema.parse(JSON.parse(textOf(await stream.finalMessage())));
-  return { ...data, lang };
+  const d = PreviewSchema.parse(JSON.parse(textOf(await stream.finalMessage())));
+  const profiles: Preview["profiles"] = {};
+  if (langs.includes("sw") && d.sw_summary) profiles.sw = { headline: d.sw_headline, summary: d.sw_summary };
+  if (langs.includes("en") && d.en_summary) profiles.en = { headline: d.en_headline, summary: d.en_summary };
+  return { fullName: d.fullName, phone: d.phone, email: d.email, location: d.location, profiles };
 }
 
-export async function generateCv(cvText: string, target: Target, lang: Lang, approved?: Preview): Promise<CV> {
+export async function generateCv(cvText: string, target: Target, lang: Lang, approved?: Profile): Promise<CV> {
   const stream = client.beta.messages.stream({
     model: MODEL,
     max_tokens: 32000,

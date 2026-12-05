@@ -10,7 +10,7 @@ export const TEMPLATES: Template[] = ["classic", "modern", "minimal"];
 /** A CV where only the top part may be known (used for the free preview). */
 export type PartialCv = Pick<CV, "fullName" | "headline" | "contact" | "summary"> & Partial<CV>;
 
-type Props = { cv: PartialCv; lang: Lang; template?: Template; locked?: boolean };
+type Props = { cv: PartialCv; lang: Lang; template?: Template; locked?: boolean; photo?: string | null };
 
 const PAGE =
   "doc-page mx-auto w-full max-w-[210mm] min-h-[297mm] rounded-lg border border-line bg-white font-doc text-[12.5px] leading-[1.5] text-ink shadow-xl shadow-ink/5";
@@ -22,6 +22,13 @@ export function CvDocument({ template = "classic", ...p }: Props) {
 }
 
 /* ------------------------------ shared pieces ------------------------------ */
+
+function Photo({ src, size, className = "" }: { src: string; size: number; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a small photo stored inside the order, not a static file
+    <img src={src} alt="" width={size} height={size} className={`shrink-0 rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
+  );
+}
 
 function contactList(cv: PartialCv) {
   return [cv.contact.location, cv.contact.phone, cv.contact.email, cv.contact.linkedin].filter(Boolean);
@@ -156,14 +163,17 @@ function MinimalSection({ title, children }: SectionProps) {
 
 /* ------------------------------ 1. Classic ------------------------------ */
 
-function Classic({ cv, lang, locked }: Omit<Props, "template">) {
+function Classic({ cv, lang, locked, photo }: Omit<Props, "template">) {
   const L = cvLabels[lang];
   return (
     <article className={`${PAGE} px-8 py-9 sm:px-12 sm:py-12`}>
-      <header className="border-b-2 border-brand pb-3">
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight">{cv.fullName}</h1>
-        {cv.headline && <p className="mt-0.5 text-[13.5px] font-semibold text-brand">{cv.headline}</p>}
-        <p className="mt-1.5 text-[11.5px] text-muted">{contactList(cv).join("  ·  ")}</p>
+      <header className="flex items-center justify-between gap-6 border-b-2 border-brand pb-3">
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-bold leading-tight tracking-tight">{cv.fullName}</h1>
+          {cv.headline && <p className="mt-0.5 text-[13.5px] font-semibold text-brand">{cv.headline}</p>}
+          <p className="mt-1.5 text-[11.5px] text-muted">{contactList(cv).join("  ·  ")}</p>
+        </div>
+        {photo && <Photo src={photo} size={88} className="ring-2 ring-brand/20" />}
       </header>
       {cv.summary && (
         <ClassicSection title={L.profile}>
@@ -204,14 +214,18 @@ function Classic({ cv, lang, locked }: Omit<Props, "template">) {
 
 /* ------------------------------ 2. Modern (sidebar) ------------------------------ */
 
-function Modern({ cv, lang, locked }: Omit<Props, "template">) {
+function Modern({ cv, lang, locked, photo }: Omit<Props, "template">) {
   const L = cvLabels[lang];
   return (
     <article className={`${PAGE} grid grid-cols-[34%_66%] overflow-hidden`}>
       <aside className="bg-[#0b3d2e] px-6 py-10 text-[11.5px] text-white/85">
-        <div className="grid h-14 w-14 place-items-center rounded-full bg-white/10 text-lg font-bold text-white">
-          {cv.fullName.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0]).join("")}
-        </div>
+        {photo ? (
+          <Photo src={photo} size={112} className="mx-auto ring-4 ring-white/15" />
+        ) : (
+          <div className="grid h-14 w-14 place-items-center rounded-full bg-white/10 text-lg font-bold text-white">
+            {cv.fullName.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0]).join("")}
+          </div>
+        )}
         <Side title={L.contact}>
           <ul className="space-y-1.5 break-words">
             {contactList(cv).map((c, i) => <li key={i}>{c}</li>)}
@@ -270,11 +284,12 @@ function Modern({ cv, lang, locked }: Omit<Props, "template">) {
 
 /* ------------------------------ 3. Minimal ------------------------------ */
 
-function Minimal({ cv, lang, locked }: Omit<Props, "template">) {
+function Minimal({ cv, lang, locked, photo }: Omit<Props, "template">) {
   const L = cvLabels[lang];
   return (
     <article className={`${PAGE} px-8 py-10 sm:px-14 sm:py-14`}>
       <header className="text-center">
+        {photo && <Photo src={photo} size={84} className="mx-auto mb-4 grayscale-[15%]" />}
         <h1 className="font-serif text-[30px] uppercase leading-tight tracking-[0.12em]" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>
           {cv.fullName}
         </h1>

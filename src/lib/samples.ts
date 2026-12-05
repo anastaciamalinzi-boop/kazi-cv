@@ -1,4 +1,4 @@
-// Example CVs shown on the home page. Written by KaziCV during testing, from a sample (fictional) CV.
+// Example CVs shown on the home page. Written by Pata Kazi during testing, from a sample (fictional) CV.
 import type { CV } from "./cv-schema";
 
 const base = {

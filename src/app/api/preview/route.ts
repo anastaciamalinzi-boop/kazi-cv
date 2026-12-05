@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
   const { cvText, target, language } = parsed.data;
   try {
-    const preview = await generatePreview(cvText, target, langsFor(language)[0]);
+    const preview = await generatePreview(cvText, target, langsFor(language));
     const previewId = newOrderId();
     await savePreview(previewId, preview);
     return Response.json({ previewId, preview });

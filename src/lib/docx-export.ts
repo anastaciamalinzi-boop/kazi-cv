@@ -1,5 +1,5 @@
 // Builds a Word (.docx) file from a CV, right in the browser.
-import { AlignmentType, BorderStyle, Document, Packer, Paragraph, TextRun, TabStopType } from "docx";
+import { AlignmentType, BorderStyle, Document, ImageRun, Packer, Paragraph, TextRun, TabStopType } from "docx";
 import type { CV } from "./cv-schema";
 import { cvLabels } from "./i18n";
 import type { Lang } from "./pricing";
@@ -36,9 +36,19 @@ const titleLine = (left: string, leftSub: string, right: string) =>
 const bullet = (text: string) =>
   new Paragraph({ bullet: { level: 0 }, spacing: { after: 30 }, children: [new TextRun({ text, size: 21, font: FONT })] });
 
-export async function cvToDocx(cv: CV, lang: Lang): Promise<Blob> {
+export async function cvToDocx(cv: CV, lang: Lang, photo?: string | null): Promise<Blob> {
   const L = cvLabels[lang];
   const kids: Paragraph[] = [];
+
+  if (photo) {
+    const bytes = Uint8Array.from(atob(photo.split(",")[1]), (c) => c.charCodeAt(0));
+    kids.push(
+      new Paragraph({
+        spacing: { after: 120 },
+        children: [new ImageRun({ type: "jpg", data: bytes, transformation: { width: 96, height: 96 } })],
+      }),
+    );
+  }
 
   kids.push(new Paragraph({ children: [new TextRun({ text: cv.fullName, bold: true, size: 44, font: FONT })] }));
   if (cv.headline) kids.push(new Paragraph({ children: [new TextRun({ text: cv.headline, bold: true, color: GREEN, size: 24, font: FONT })] }));

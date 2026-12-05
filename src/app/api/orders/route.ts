@@ -30,6 +30,7 @@ export async function POST(req: Request) {
     cvText: input.cvText,
     targets: input.targets,
     preview: (input.previewId && (await getPreview(input.previewId))) || undefined,
+    photo: input.photo,
   };
 
   if (!order.demo) {

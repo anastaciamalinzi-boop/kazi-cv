@@ -45,6 +45,7 @@ async function publicView(order: Order) {
     phoneEnding: order.phone.slice(-3),
     targets: order.targets,
     preview: order.preview ?? null,
+    photo: order.photo ?? null,
     results,
   };
 }

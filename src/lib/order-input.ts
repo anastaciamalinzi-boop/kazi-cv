@@ -20,5 +20,11 @@ export const OrderInput = z
     cvText: z.string().trim().min(150).max(30000),
     targets: z.array(TargetInput).min(1).max(PACK_SIZE),
     previewId: z.string().max(20).optional(),
+    // Optional photo: a small square JPEG made in the browser (about 30-60 KB).
+    photo: z
+      .string()
+      .max(300_000)
+      .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)
+      .optional(),
   })
   .refine((o) => o.plan === "pack10" || o.targets.length === 1, { message: "single_one_target" });

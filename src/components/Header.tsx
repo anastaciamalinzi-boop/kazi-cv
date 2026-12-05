@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { ArrowRight, FolderOpen, MessageCircle } from "lucide-react";
 import { LangToggle, useLang } from "./LangProvider";
+import { LogoMark } from "./LogoMark";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-sm text-white">K</span>
-      <span>
-        Kazi<span className="text-brand">CV</span>
+    <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight" aria-label="Pata Kazi">
+      <LogoMark size={34} />
+      <span className="tracking-tight">
+        PATA <span className="text-brand">KAZI</span>
       </span>
     </Link>
   );
@@ -31,6 +32,7 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
           <Logo />
           {!minimal && (
             <nav className="hidden items-center gap-7 text-sm font-medium text-ink/80 lg:flex">
+              <Link href="/kazi" className="hover:text-brand">{d.nav.jobs}</Link>
               <Link href="/#how" className="hover:text-brand">{d.nav.how}</Link>
               <Link href="/#designs" className="hover:text-brand">{d.nav.designs}</Link>
               <Link href="/#pricing" className="hover:text-brand">{d.nav.pricing}</Link>

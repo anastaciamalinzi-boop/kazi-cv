@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle, ArrowLeft, ArrowRight, Check, Copy, Download, FileText, Loader2, Lock, Plus,
-  RefreshCw, Smartphone, Sparkles, Trash2, Upload,
+  Briefcase, Camera, RefreshCw, Smartphone, Sparkles, Trash2, Upload,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
@@ -15,7 +15,18 @@ import { INDUSTRIES } from "@/lib/i18n";
 import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoice, type Plan } from "@/lib/pricing";
 
 type Target = { industry: string; company: string; role: string; jobDescription: string };
-type Preview = { lang: Lang; fullName: string; headline: string; phone: string; email: string; location: string; summary: string };
+type Profile = { headline: string; summary: string };
+type Preview = { fullName: string; phone: string; email: string; location: string; profiles: Partial<Record<Lang, Profile>> };
+type JobInfo = { id: string; title: string; company: string; industry: string; url: string; summary: { sw: string; en: string }; requirements: string[] };
+
+/** Turns a saved preview (new or older format) into the new format. */
+function normalizePreview(p: unknown): Preview | null {
+  if (!p || typeof p !== "object") return null;
+  const v = p as Preview & { lang?: Lang; headline?: string; summary?: string };
+  if (v.profiles) return v;
+  if (v.lang && v.summary) return { ...v, profiles: { [v.lang]: { headline: v.headline ?? "", summary: v.summary } } };
+  return null;
+}
 type OrderView = {
   id: string;
   plan: Plan;
@@ -25,7 +36,8 @@ type OrderView = {
   demo: boolean;
   phoneEnding: string;
   targets: Target[];
-  preview: Preview | null;
+  preview: unknown;
+  photo: string | null;
   results: Record<string, CV>;
 };
 type GenState = "idle" | "running" | "error" | "limit";
@@ -41,12 +53,22 @@ const TEMPLATE_KEY = "kazicv-template";
 const input =
   "w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
 
-const previewToCv = (p: Preview): PartialCv => ({
+const previewToCv = (p: Preview, lang: Lang): PartialCv => ({
   fullName: p.fullName,
-  headline: p.headline,
-  summary: p.summary,
+  headline: p.profiles[lang]?.headline ?? "",
+  summary: p.profiles[lang]?.summary ?? "",
   contact: { phone: p.phone, email: p.email, location: p.location, linkedin: "" },
 });
+
+/** Shrinks a photo to a 360x360 square JPEG in the browser (about 30-60 KB). */
+async function squarePhoto(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 360;
+  canvas.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 3, side, side, 0, 0, 360, 360);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
 
 export function Builder() {
   const { d, lang: uiLang } = useLang();
@@ -54,6 +76,7 @@ export function Builder() {
   const router = useRouter();
   const params = useSearchParams();
   const orderParam = params.get("order");
+  const jobParam = params.get("job");
 
   const [step, setStep] = useState(0);
   const [cvText, setCvText] = useState("");
@@ -61,6 +84,10 @@ export function Builder() {
   const [language, setLanguage] = useState<LanguageChoice>("sw");
   const [targets, setTargets] = useState<Target[]>([emptyTarget()]);
   const [template, setTemplateState] = useState<Template>("classic");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [showPhoto, setShowPhoto] = useState(true);
+  const [job, setJob] = useState<JobInfo | null>(null);
+  const [previewLang, setPreviewLang] = useState<Lang | null>(null);
   const [phone, setPhone] = useState("");
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -85,14 +112,38 @@ export function Builder() {
         if (typeof draft.cvText === "string") setCvText(draft.cvText);
         if (Array.isArray(draft.targets) && draft.targets.length) setTargets(draft.targets);
         if (["sw", "en", "both"].includes(draft.language)) setLanguage(draft.language);
+        if (typeof draft.photo === "string" && draft.photo.startsWith("data:image/jpeg")) setPhoto(draft.photo);
       }
     } catch {}
   }, [orderParam]);
 
+  // Opened from a job listing (?job=...): fill in the target from that advert.
+  useEffect(() => {
+    if (!jobParam || orderParam) return;
+    fetch(`/api/jobs/${jobParam}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: JobInfo | null) => {
+        if (!j) return;
+        setJob(j);
+        setPlan("single");
+        const desc = [
+          j.summary.en,
+          j.requirements.length ? `Key requirements:\n${j.requirements.map((r) => `- ${r}`).join("\n")}` : "",
+          `Full advert: ${j.url}`,
+        ].filter(Boolean).join("\n\n");
+        setTargets([{ industry: j.industry, company: j.company, role: j.title, jobDescription: desc }]);
+      })
+      .catch(() => {});
+  }, [jobParam, orderParam]);
+
   useEffect(() => {
     if (orderParam) return;
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets, language })); } catch {}
-  }, [cvText, targets, language, orderParam]);
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets, language, photo }));
+    } catch {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ cvText, targets, language })); } catch {}
+    }
+  }, [cvText, targets, language, photo, orderParam]);
 
   // Load an existing order from the link (?order=...).
   const loadOrder = useCallback(async (id: string) => {
@@ -177,6 +228,7 @@ export function Builder() {
           cvText,
           targets: targets.filter(targetOk),
           previewId: preview.status === "ready" ? preview.id : undefined,
+          photo: photo ?? undefined,
         }),
       });
       const data = await res.json();
@@ -226,7 +278,10 @@ export function Builder() {
   }
 
   // What the preview shows: the free preview (before paying) or the saved one (after reload).
-  const shownPreview: Preview | null = order?.preview ?? (preview.status === "ready" ? preview.data : null);
+  const shownPreview: Preview | null = normalizePreview(order?.preview) ?? (preview.status === "ready" ? preview.data : null);
+  const previewLangs = shownPreview ? (["sw", "en"] as Lang[]).filter((l) => shownPreview.profiles[l]) : [];
+  const activePreviewLang: Lang = previewLang && previewLangs.includes(previewLang) ? previewLang : previewLangs[0] ?? "sw";
+  const photoOn = photo ?? order?.photo ?? null;
 
   return (
     <Shell wide={step >= 2}>
@@ -235,12 +290,23 @@ export function Builder() {
       {step === 0 && (
         <Card title={B.s1.title} sub={B.s1.sub}>
           <CvInput value={cvText} onChange={setCvText} />
+          <PhotoInput value={photo} onChange={setPhoto} />
           <Nav onNext={() => (cvText.trim().length < 150 ? setError(B.s1.tooShort) : go(1))} error={error} />
         </Card>
       )}
 
       {step === 1 && (
         <Card title={B.s2.title} sub={B.s2.sub}>
+          {job && (
+            <div className="mb-6 flex items-start gap-3 rounded-2xl bg-brand-soft p-4">
+              <Briefcase className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <div className="text-sm">
+                <p className="font-semibold text-brand">{B.s2.jobBanner}</p>
+                <p className="font-bold">{job.title} · {job.company}</p>
+                <p className="mt-1 text-ink/70">{B.s2.jobNote}</p>
+              </div>
+            </div>
+          )}
           <PlanToggle plan={plan} setPlan={(p) => { setPlan(p); if (p === "single") setTargets((ts) => [ts[0]]); }} />
           {plan === "pack10" && <p className="mb-4 rounded-xl bg-accent-soft px-4 py-3 text-sm">{B.s2.packHint}</p>}
           <div className="space-y-5">
@@ -313,10 +379,31 @@ export function Builder() {
               </div>
               <TemplatePicker value={template} onChange={setTemplate} label={B.s3.design} />
             </div>
+            {(previewLangs.length > 1 || photoOn) && (
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                {previewLangs.length > 1 &&
+                  previewLangs.map((l) => (
+                    <button
+                      key={l}
+                      onClick={() => setPreviewLang(l)}
+                      className={`rounded-full px-4 py-2 text-sm font-semibold ${activePreviewLang === l ? "bg-brand text-white" : "bg-white text-muted ring-1 ring-line"}`}
+                    >
+                      {d.langNames[l]}
+                    </button>
+                  ))}
+                {photoOn && <PhotoToggle on={showPhoto} setOn={setShowPhoto} label={B.s3.showPhoto} />}
+              </div>
+            )}
 
             {shownPreview ? (
               <div className="relative max-h-[760px] overflow-hidden rounded-lg">
-                <CvDocument cv={previewToCv(shownPreview)} lang={shownPreview.lang} template={template} locked />
+                <CvDocument
+                  cv={previewToCv(shownPreview, activePreviewLang)}
+                  lang={activePreviewLang}
+                  template={template}
+                  photo={showPhoto ? photoOn : null}
+                  locked
+                />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-paper via-paper/80 to-transparent" />
                 <div className="absolute inset-x-0 bottom-8 flex justify-center">
                   <span className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white shadow-lg">
@@ -430,7 +517,9 @@ export function Builder() {
         </div>
       )}
 
-      {step === 3 && order && <Results order={order} setOrder={setOrder} template={template} setTemplate={setTemplate} />}
+      {step === 3 && order && (
+        <Results order={order} setOrder={setOrder} template={template} setTemplate={setTemplate} showPhoto={showPhoto} setShowPhoto={setShowPhoto} />
+      )}
     </Shell>
   );
 }
@@ -438,8 +527,15 @@ export function Builder() {
 /* ------------------------------ Results ------------------------------ */
 
 function Results({
-  order, setOrder, template, setTemplate,
-}: { order: OrderView; setOrder: (o: OrderView) => void; template: Template; setTemplate: (t: Template) => void }) {
+  order, setOrder, template, setTemplate, showPhoto, setShowPhoto,
+}: {
+  order: OrderView;
+  setOrder: (o: OrderView) => void;
+  template: Template;
+  setTemplate: (t: Template) => void;
+  showPhoto: boolean;
+  setShowPhoto: (v: boolean) => void;
+}) {
   const { d } = useLang();
   const S = d.builder.s5;
   const langs = langsFor(order.language);
@@ -513,7 +609,7 @@ function Results({
   async function downloadWord() {
     if (!cv) return;
     const { cvToDocx } = await import("@/lib/docx-export");
-    const blob = await cvToDocx(cv, active.lang);
+    const blob = await cvToDocx(cv, active.lang, showPhoto ? order.photo : null);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${cv.fullName.replace(/\s+/g, "_")}_CV_${active.lang.toUpperCase()}.docx`;
@@ -582,7 +678,11 @@ function Results({
 
           {cv && state !== "running" ? (
             <div id="print-area" className="overflow-x-auto">
-              {view === "cv" ? <CvDocument cv={cv} lang={active.lang} template={template} /> : <LetterDocument cv={cv} />}
+              {view === "cv" ? (
+                <CvDocument cv={cv} lang={active.lang} template={template} photo={showPhoto ? order.photo : null} />
+              ) : (
+                <LetterDocument cv={cv} />
+              )}
             </div>
           ) : state === "running" ? (
             <WritingCard title={S.generating} sub={S.generatingSub} />
@@ -604,6 +704,11 @@ function Results({
             {view === "cv" && (
               <div className="mb-4">
                 <TemplatePicker value={template} onChange={setTemplate} label={S.design} full />
+                {order.photo && (
+                  <div className="mt-3">
+                    <PhotoToggle on={showPhoto} setOn={setShowPhoto} label={S.showPhoto} />
+                  </div>
+                )}
               </div>
             )}
             <button
@@ -706,6 +811,74 @@ function AddTarget({ order, setOrder }: { order: OrderView; setOrder: (o: OrderV
 }
 
 /* ------------------------------ Pieces ------------------------------ */
+
+function PhotoToggle({ on, setOn, label }: { on: boolean; setOn: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      onClick={() => setOn(!on)}
+      className="inline-flex items-center gap-2.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold ring-1 ring-line"
+      role="switch"
+      aria-checked={on}
+    >
+      <span className={`relative h-5 w-9 rounded-full transition ${on ? "bg-brand" : "bg-line"}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${on ? "left-[18px]" : "left-0.5"}`} />
+      </span>
+      {label}
+    </button>
+  );
+}
+
+function PhotoInput({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const { d } = useLang();
+  const S = d.builder.s1;
+  const ref = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState(false);
+  return (
+    <div className="mt-6 flex items-center gap-4 rounded-2xl border border-line p-4">
+      {value ? (
+        // eslint-disable-next-line @next/next/no-img-element -- local preview of the chosen photo
+        <img src={value} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-brand/20" />
+      ) : (
+        <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-paper text-muted ring-1 ring-line">
+          <Camera className="h-6 w-6" />
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{S.photo}</p>
+        <p className="text-xs text-muted">{S.photoNote}</p>
+        {err && <p className="mt-1 text-xs text-red-600">{S.photoBad}</p>}
+        <div className="mt-2 flex gap-3 text-sm font-semibold">
+          <button onClick={() => ref.current?.click()} className="text-brand hover:underline">
+            {value ? S.photoChange : S.photoAdd}
+          </button>
+          {value && (
+            <button onClick={() => onChange(null)} className="text-muted hover:text-red-600">
+              {S.photoRemove}
+            </button>
+          )}
+        </div>
+      </div>
+      <input
+        ref={ref}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          if (!f.type.startsWith("image/")) return setErr(true);
+          try {
+            onChange(await squarePhoto(f));
+            setErr(false);
+          } catch {
+            setErr(true);
+          }
+        }}
+      />
+    </div>
+  );
+}
 
 function TemplatePicker({ value, onChange, label, full }: { value: Template; onChange: (t: Template) => void; label: string; full?: boolean }) {
   const { d } = useLang();

@@ -28,17 +28,28 @@ export type Order = {
   targets: Target[];
   // The free "Wasifu" preview the customer saw before paying (kept so the final CV matches it).
   preview?: Preview;
+  photo?: string;
 };
 
+export type Profile = { headline: string; summary: string };
+
 export type Preview = {
-  lang: Lang;
   fullName: string;
-  headline: string;
   phone: string;
   email: string;
   location: string;
-  summary: string;
+  // One profile per CV language the customer chose (Kiswahili and/or English).
+  profiles: Partial<Record<Lang, Profile>>;
 };
+
+/** Reads the preview profile for one language (also understands previews saved by the older version). */
+export function profileFor(p: unknown, lang: Lang): Profile | undefined {
+  if (!p || typeof p !== "object") return undefined;
+  const v = p as { profiles?: Partial<Record<Lang, Profile>>; lang?: Lang; headline?: string; summary?: string };
+  if (v.profiles) return v.profiles[lang]?.summary ? v.profiles[lang] : undefined;
+  if (v.lang === lang && v.summary) return { headline: v.headline ?? "", summary: v.summary };
+  return undefined;
+}
 
 const TTL_SECONDS = 60 * 60 * 24 * 30; // keep data 30 days, then delete automatically
 
@@ -130,7 +141,7 @@ export function newOrderId(): string {
   // 16 random letters/numbers: unguessable, and fits ClickPesa's 20-character limit.
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return "KC" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
+  return "PK" + Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
 export function resultKey(index: number, lang: Lang) {
