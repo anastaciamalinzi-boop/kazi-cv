@@ -4,6 +4,7 @@ import { priceFor } from "@/lib/pricing";
 import { getPreview, newOrderId, saveOrder, type Order } from "@/lib/store";
 import { demoPayments, normalizeTzPhone, paymentsConfigured, startPayment } from "@/lib/payments";
 import { refFromRequest } from "@/lib/affiliates";
+import { affiliateForPromo, discountedPrice } from "@/lib/affiliates-config";
 import { saveOrderSummary, track } from "@/lib/analytics";
 import { addSubscriber } from "@/lib/subscribers";
 
@@ -21,11 +22,14 @@ export async function POST(req: Request) {
     return Response.json({ error: "payments_unavailable" }, { status: 503 });
   }
 
+  // A typed promo code wins; otherwise the partner link the customer clicked in the last 30 days.
+  const ref = affiliateForPromo(input.promo) ?? refFromRequest(req);
+
   const order: Order = {
     id: newOrderId(),
     plan: input.plan,
     language: input.language,
-    amount: priceFor(input.plan, input.language),
+    amount: discountedPrice(priceFor(input.plan, input.language), ref, input.plan),
     phone,
     status: "pending",
     demo: demoPayments,
@@ -34,7 +38,7 @@ export async function POST(req: Request) {
     targets: input.targets,
     preview: (input.previewId && (await getPreview(input.previewId))) || undefined,
     photo: input.photo,
-    ref: refFromRequest(req),
+    ref,
     vid: input.vid,
     source: input.source,
     device: input.device,

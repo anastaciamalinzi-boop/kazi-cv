@@ -8,6 +8,7 @@ export const t = {
     announce: "Mpya: angalia Wasifu wako BURE kabla ya kulipa.",
     announceCta: "Jaribu sasa",
     welcome: "Karibu, mfuasi wa {name}!",
+    partnerDeal: "CV yako kwa {price} tu.",
     nav: { jobs: "Nafasi za kazi", how: "Inavyofanya kazi", designs: "Miundo", pricing: "Bei", faq: "Maswali", retrieve: "CV zangu", start: "Tengeneza CV" },
     hero: {
       badge: "Kwa wanaotafuta kazi Tanzania",
@@ -209,6 +210,11 @@ export const t = {
         requestFailed: "Hatukuweza kutuma ombi la malipo. Hakikisha namba ni sahihi na ujaribu tena.",
         secure: "Malipo salama kwa simu",
         optIn: "Nitumie nafasi mpya za kazi za sekta yangu kwenye WhatsApp/SMS. Naweza kujiondoa wakati wowote.",
+        promoAsk: "Una namba ya ofa?",
+        promoPh: "Mfano: HAMASIKA",
+        promoApply: "Tumia",
+        promoOk: "Punguzo la {off} kwa wafuasi wa {name}",
+        promoBad: "Namba hii ya ofa haitambuliki.",
       },
       s5: {
         title: "CV yako mpya iko tayari",
@@ -244,6 +250,7 @@ export const t = {
     announce: "New: see your profile FREE before you pay.",
     announceCta: "Try it now",
     welcome: "Welcome, {name} viewer!",
+    partnerDeal: "Your CV for just {price}.",
     nav: { jobs: "Jobs", how: "How it works", designs: "Designs", pricing: "Pricing", faq: "FAQ", retrieve: "My CVs", start: "Create CV" },
     hero: {
       badge: "For job seekers in Tanzania",
@@ -445,6 +452,11 @@ export const t = {
         requestFailed: "We couldn't send the payment request. Check the number and try again.",
         secure: "Secure mobile payment",
         optIn: "Send me new jobs in my field on WhatsApp/SMS. I can unsubscribe any time.",
+        promoAsk: "Have a promo code?",
+        promoPh: "e.g. HAMASIKA",
+        promoApply: "Apply",
+        promoOk: "{off} off for {name} followers",
+        promoBad: "This promo code isn't recognised.",
       },
       s5: {
         title: "Your new CV is ready",

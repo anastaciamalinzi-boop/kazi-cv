@@ -9,11 +9,14 @@ const monthName = (ym: string, names: string[]) => {
   return `${names[m - 1]} ${y}`;
 };
 
-export async function AffiliateReport({ code, L }: { code: string; L: AdminDict }) {
+// manage: on the owner's dashboard, show buttons to remove a wrongly counted sale (not shown to the partner).
+export async function AffiliateReport({ code, L, manage }: { code: string; L: AdminDict; manage?: (orderId: string, removed: boolean) => React.ReactNode }) {
   const a = AFFILIATES[code];
   const { clicks, sales } = await getStats(code);
-  const real = sales.filter((s) => !s.test);
-  const tests = sales.length - real.length;
+  const real = sales.filter((s) => !s.test && !s.removed);
+  const tests = sales.filter((s) => s.test).length;
+  const removedCount = sales.filter((s) => !s.test && s.removed).length;
+  const listed = manage ? sales.filter((s) => !s.test) : real;
   const total = real.reduce((n, s) => n + s.amount, 0);
   const commission = real.reduce((n, s) => n + s.commission, 0);
 
@@ -72,27 +75,29 @@ export async function AffiliateReport({ code, L }: { code: string; L: AdminDict 
       )}
 
       <h3 className="mt-8 font-bold">{L.recentSales}</h3>
-      {real.length === 0 ? (
+      {listed.length === 0 ? (
         <p className="mt-2 text-sm text-muted">{L.none}</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-2xl bg-card ring-1 ring-line">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-muted">
-              <tr><th className="px-4 py-3">{L.date}</th><th className="px-4 py-3">{L.order}</th><th className="px-4 py-3">{L.price}</th><th className="px-4 py-3">{L.commission}</th></tr>
+              <tr><th className="px-4 py-3">{L.date}</th><th className="px-4 py-3">{L.order}</th><th className="px-4 py-3">{L.price}</th><th className="px-4 py-3">{L.commission}</th>{manage && <th className="px-4 py-3" />}</tr>
             </thead>
             <tbody>
-              {[...real].reverse().slice(0, 50).map((s) => (
-                <tr key={s.orderId} className="border-t border-line">
+              {[...listed].reverse().slice(0, 50).map((s) => (
+                <tr key={s.orderId} className={`border-t border-line ${s.removed ? "text-muted line-through" : ""}`}>
                   <td className="px-4 py-3">{new Date(s.paidAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam", dateStyle: "medium", timeStyle: "short" })}</td>
                   <td className="px-4 py-3 font-mono text-xs">{s.orderId.slice(0, 6)}…</td>
                   <td className="px-4 py-3">{formatTZS(s.amount)}</td>
                   <td className="px-4 py-3 font-semibold">{formatTZS(s.commission)}</td>
+                  {manage && <td className="px-4 py-3 text-right">{manage(s.orderId, !s.removed)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {removedCount > 0 && <p className="mt-3 text-xs text-muted">{L.removedNote(removedCount)}</p>}
       {tests > 0 && <p className="mt-3 text-xs text-muted">{L.testSales(tests)}</p>}
     </div>
   );

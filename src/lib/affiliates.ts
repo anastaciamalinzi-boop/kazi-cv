@@ -4,7 +4,8 @@ import { Redis } from "@upstash/redis";
 import { REF_COOKIE, commissionFor, isAffiliate } from "./affiliates-config";
 import type { Order } from "./store";
 
-export type AffiliateSale = { orderId: string; amount: number; commission: number; paidAt: number; test: boolean };
+// removed = the owner took this sale off the partner's total (e.g. her own test purchase).
+export type AffiliateSale = { orderId: string; amount: number; commission: number; paidAt: number; test: boolean; removed?: boolean };
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -43,6 +44,17 @@ export async function getStats(code: string) {
     ? await Promise.all([redis.get<number>(`aff:clicks:${code}`), redis.lrange<AffiliateSale>(`aff:sales:${code}`, 0, -1)])
     : [mem.get(`aff:clicks:${code}`) as number, (mem.get(`aff:sales:${code}`) as AffiliateSale[]) ?? []];
   return { clicks: clicks ?? 0, sales: sales ?? [] };
+}
+
+/** Takes a sale off a partner's total, or puts it back. Only the owner can do this (from /admin). */
+export async function setSaleRemoved(code: string, orderId: string, removed: boolean) {
+  if (!isAffiliate(code)) return;
+  const { sales } = await getStats(code);
+  const i = sales.findIndex((s) => s.orderId === orderId);
+  if (i < 0) return;
+  const updated = { ...sales[i], removed };
+  if (redis) await redis.lset(`aff:sales:${code}`, i, updated);
+  else mem.set(`aff:sales:${code}`, sales.map((s, j) => (j === i ? updated : s)));
 }
 
 /** Reads the partner code from the visitor's cookie. */

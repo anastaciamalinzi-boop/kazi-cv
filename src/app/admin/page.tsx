@@ -14,7 +14,7 @@ import { getClaudeHealth } from "@/lib/health";
 import { getJobs } from "@/lib/jobs";
 import { adminConfigured, isAdmin } from "@/lib/admin-auth";
 import { adminLang, adminT, type AdminDict, type AdminLang } from "@/lib/admin-i18n";
-import { signIn, signOut } from "./actions";
+import { signIn, signOut, toggleSale } from "./actions";
 
 export const metadata: Metadata = { title: "Dashboard · Pata Kazi", robots: { index: false, follow: false } };
 
@@ -128,7 +128,22 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
               <p><span className="font-semibold">{L.shareLink}:</span> <span className="font-mono">{origin}/{code}</span></p>
               <p className="break-all"><span className="font-semibold">{L.reportLink}:</span> <span className="font-mono">{origin}/washirika/{code}?key={partnerKey(code)}</span></p>
             </div>
-            <div className="mt-5"><AffiliateReport code={code} L={L} /></div>
+            <div className="mt-5">
+              <AffiliateReport
+                code={code}
+                L={L}
+                manage={(orderId, remove) => (
+                  <form action={toggleSale}>
+                    <input type="hidden" name="code" value={code} />
+                    <input type="hidden" name="orderId" value={orderId} />
+                    <input type="hidden" name="removed" value={remove ? "1" : "0"} />
+                    <button className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted no-underline hover:text-fg" title={remove ? L.removeHelp : undefined}>
+                      {remove ? L.remove : L.restore}
+                    </button>
+                  </form>
+                )}
+              />
+            </div>
           </section>
         ))}
       </div>

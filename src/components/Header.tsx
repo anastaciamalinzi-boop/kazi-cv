@@ -1,7 +1,9 @@
 "use client";
+import { formatTZS, SINGLE_PRICE } from "@/lib/pricing";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AFFILIATES, REF_COOKIE, isAffiliate } from "@/lib/affiliates-config";
+import { AFFILIATES, isAffiliate } from "@/lib/affiliates-config";
+import { currentPartner } from "@/lib/partner-client";
 import { ArrowRight, FolderOpen, MessageCircle } from "lucide-react";
 import { LangToggle, ThemeToggle, useLang } from "./LangProvider";
 import { LogoMark } from "./LogoMark";
@@ -19,13 +21,13 @@ export function Logo() {
 
 /** Name of the partner whose link this visitor came from (read from the cookie), if any. */
 function usePartnerName() {
-  const [name, setName] = useState<string | null>(null);
+  const [partner, setPartner] = useState<(typeof AFFILIATES)[string] | null>(null);
   useEffect(() => {
-    const code = document.cookie.match(new RegExp(`(?:^|;\\s*)${REF_COOKIE}=([a-z0-9]+)`))?.[1];
+    const code = currentPartner();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser cookie once on load
-    if (isAffiliate(code)) setName(AFFILIATES[code].name);
+    if (isAffiliate(code)) setPartner(AFFILIATES[code]);
   }, []);
-  return name;
+  return partner;
 }
 
 export function Header({ minimal = false }: { minimal?: boolean }) {
@@ -35,8 +37,8 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
     <>
       {!minimal && (
         <div className="bg-ink px-4 py-2.5 text-center text-[13px] text-white">
-          {partner && <b className="mr-1 text-accent">{d.welcome.replace("{name}", partner)} 👋</b>}
-          {d.announce}{" "}
+          {partner && <b className="mr-1 text-accent">{d.welcome.replace("{name}", partner.name)} 👋</b>}
+          {partner && partner.discount.single > 0 ? d.partnerDeal.replace("{price}", formatTZS(SINGLE_PRICE - partner.discount.single)) : d.announce}{" "}
           <Link href="/tengeneza" className="inline-flex items-center gap-1 font-semibold underline underline-offset-4 hover:text-accent">
             {d.announceCta} <ArrowRight className="h-3.5 w-3.5" />
           </Link>

@@ -124,10 +124,14 @@ const sw = {
   price: "Bei",
   testSales: (n: number) => `Pia kuna mauzo ${n} ya majaribio (demo) ambayo hayahesabiwi.`,
   months: ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba"],
+  remove: "Ondoa",
+  restore: "Rudisha",
+  removeHelp: "Ondoa mauzo haya kwenye hesabu ya mshirika (mfano: ununuzi wako wa majaribio)",
+  removedNote: (n: number) => `Mauzo ${n} yameondolewa kwenye hesabu ya mshirika (yamepigiwa mstari).`,
   partnerBad: "Kiungo hiki si sahihi.",
   partnerWelcome: (name: string) => `Karibu, ${name}`,
   partnerIntro: (pct: number, ded: string) =>
-    `Unapata ${pct}% ya kila mauzo yanayotoka kwenye kiungo chako (baada ya kutoa ${ded} ya gharama kwa kila mauzo), ikiwa mteja atalipa ndani ya siku 30 baada ya kubofya.`,
+    `Unapata ${pct}% ya kila mauzo unayoleta (baada ya kutoa ${ded} ya gharama kwa kila mauzo): mteja aliyefika kupitia kiungo chako, au aliyeandika namba yako ya ofa wakati wa kulipa.`,
 };
 
 export type AdminDict = typeof sw;
@@ -241,10 +245,14 @@ const en: AdminDict = {
   price: "Price",
   testSales: (n) => `There are also ${n} test (demo) sales, which are not counted.`,
   months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  remove: "Remove",
+  restore: "Restore",
+  removeHelp: "Take this sale off the partner's total (e.g. your own test purchase)",
+  removedNote: (n) => `${n} sale(s) removed from the partner's total (crossed out).`,
   partnerBad: "This link is not valid.",
   partnerWelcome: (name) => `Welcome, ${name}`,
   partnerIntro: (pct, ded) =>
-    `You earn ${pct}% of every sale that comes through your link (after deducting ${ded} in costs per sale), when the customer pays within 30 days of clicking.`,
+    `You earn ${pct}% of every sale you bring (after deducting ${ded} in costs per sale): a customer who arrived through your link, or who typed your promo code at checkout.`,
 };
 
 export const adminT: Record<AdminLang, AdminDict> = { sw, en };

@@ -24,6 +24,7 @@ export const OrderInput = z
     source: z.string().max(40).optional(),
     device: z.enum(["mobile", "desktop"]).optional(),
     marketingOptIn: z.boolean().optional(),
+    promo: z.string().trim().max(30).optional(),
     // Optional photo: a small square JPEG made in the browser (about 30-60 KB).
     photo: z
       .string()

@@ -13,6 +13,8 @@ import { CvDocument, LetterDocument, TEMPLATES, type PartialCv, type Template } 
 import type { CV } from "@/lib/cv-schema";
 import { INDUSTRIES } from "@/lib/i18n";
 import { device as deviceType, source as visitSource, track, visitorId } from "@/lib/track-client";
+import { currentPartner } from "@/lib/partner-client";
+import { AFFILIATES, affiliateForPromo, discountedPrice, isAffiliate } from "@/lib/affiliates-config";
 import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoice, type Plan } from "@/lib/pricing";
 
 type Target = { industry: string; company: string; role: string; jobDescription: string };
@@ -90,6 +92,20 @@ export function Builder() {
   const [job, setJob] = useState<JobInfo | null>(null);
   const [previewLang, setPreviewLang] = useState<Lang | null>(null);
   const [optIn, setOptIn] = useState(false);
+  // Partner discount: applied automatically after a partner's link, or by typing their promo code.
+  const [promoRef, setPromoRef] = useState<string | undefined>(undefined);
+  const [promoText, setPromoText] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoError, setPromoError] = useState(false);
+  useEffect(() => {
+    const code = currentPartner();
+    if (isAffiliate(code) && AFFILIATES[code].discount.single > 0) setPromoRef(code);
+  }, []);
+  const applyPromo = () => {
+    const ref = affiliateForPromo(promoText);
+    setPromoError(!ref);
+    if (ref) setPromoRef(ref);
+  };
 
   // Analytics: someone opened the CV builder.
   useEffect(() => {
@@ -211,7 +227,8 @@ export function Builder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, previewKey, order]);
 
-  const price = priceFor(plan, language);
+  const basePrice = priceFor(plan, language);
+  const price = discountedPrice(basePrice, promoRef, plan);
   const go = (n: number) => {
     setError(null);
     setStep(n);
@@ -242,6 +259,7 @@ export function Builder() {
           source: visitSource(),
           device: deviceType(),
           marketingOptIn: optIn,
+          promo: promoRef ? AFFILIATES[promoRef].promo : undefined,
         }),
       });
       const data = await res.json();
@@ -458,8 +476,41 @@ export function Builder() {
                   </ul>
                   <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">
                     <span className="text-sm text-muted">{plan === "pack10" ? d.pricing.pack : d.langNames[language]}</span>
-                    <span className="text-3xl font-extrabold tracking-tight">{formatTZS(price)}</span>
+                    <span className="text-right">
+                      {price < basePrice && <span className="mr-2 text-base font-semibold text-muted line-through">{formatTZS(basePrice)}</span>}
+                      <span className="text-3xl font-extrabold tracking-tight">{formatTZS(price)}</span>
+                    </span>
                   </div>
+                  {promoRef ? (
+                    <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-brand">
+                      <Check className="h-4 w-4" />
+                      {B.s4.promoOk.replace("{off}", formatTZS(AFFILIATES[promoRef].discount[plan])).replace("{name}", AFFILIATES[promoRef].name)}
+                    </p>
+                  ) : !promoOpen ? (
+                    <button type="button" onClick={() => setPromoOpen(true)} className="mt-2 text-sm font-semibold text-brand underline underline-offset-4">
+                      {B.s4.promoAsk}
+                    </button>
+                  ) : (
+                    <div className="mt-3">
+                      <div className="flex gap-2">
+                        <input
+                          className={input}
+                          placeholder={B.s4.promoPh}
+                          value={promoText}
+                          autoCapitalize="characters"
+                          onChange={(e) => {
+                            setPromoText(e.target.value);
+                            setPromoError(false);
+                          }}
+                          onKeyDown={(e) => e.key === "Enter" && applyPromo()}
+                        />
+                        <button type="button" onClick={applyPromo} className="shrink-0 rounded-xl border-2 border-fg px-4 text-sm font-semibold hover:bg-fg hover:text-paper">
+                          {B.s4.promoApply}
+                        </button>
+                      </div>
+                      {promoError && <p className="mt-1.5 text-sm text-red-600">{B.s4.promoBad}</p>}
+                    </div>
+                  )}
                   <label className="mb-2 mt-5 block text-sm font-semibold">{B.s4.phone}</label>
                   <div className="flex gap-2">
                     <span className="grid place-items-center rounded-xl border border-line bg-paper px-3 text-sm font-semibold text-muted">+255</span>
