@@ -2,14 +2,14 @@
 import { AFFILIATES, COST_DEDUCTION } from "@/lib/affiliates-config";
 import { getStats } from "@/lib/affiliates";
 import { formatTZS } from "@/lib/pricing";
+import type { AdminDict } from "@/lib/admin-i18n";
 
-const monthName = (ym: string) => {
+const monthName = (ym: string, names: string[]) => {
   const [y, m] = ym.split("-").map(Number);
-  const names = ["Januari", "Februari", "Machi", "Aprili", "Mei", "Juni", "Julai", "Agosti", "Septemba", "Oktoba", "Novemba", "Desemba"];
   return `${names[m - 1]} ${y}`;
 };
 
-export async function AffiliateReport({ code }: { code: string }) {
+export async function AffiliateReport({ code, L }: { code: string; L: AdminDict }) {
   const a = AFFILIATES[code];
   const { clicks, sales } = await getStats(code);
   const real = sales.filter((s) => !s.test);
@@ -32,10 +32,10 @@ export async function AffiliateReport({ code }: { code: string }) {
     <div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
-          ["Waliobofya kiungo", clicks.toLocaleString("en-US")],
-          ["Mauzo yaliyolipwa", real.length.toLocaleString("en-US")],
-          ["Thamani ya mauzo", formatTZS(total)],
-          ["Kamisheni", formatTZS(commission)],
+          [L.clicks, clicks.toLocaleString("en-US")],
+          [L.paidSales, real.length.toLocaleString("en-US")],
+          [L.salesValue, formatTZS(total)],
+          [L.commission, formatTZS(commission)],
         ].map(([label, value], i) => (
           <div key={label} className={`rounded-2xl p-5 ${i === 3 ? "bg-ink text-white" : "bg-card ring-1 ring-line"}`}>
             <p className={`text-xs font-semibold uppercase tracking-wider ${i === 3 ? "text-white/60" : "text-muted"}`}>{label}</p>
@@ -45,22 +45,22 @@ export async function AffiliateReport({ code }: { code: string }) {
       </div>
 
       <p className="mt-3 text-xs text-muted">
-        Kamisheni = {Math.round(a.commission * 100)}% ya kila mauzo baada ya kutoa TZS {COST_DEDUCTION.single.toLocaleString("en-US")} ya gharama (AI, hosting n.k.).
+        {L.commissionRule(Math.round(a.commission * 100), formatTZS(COST_DEDUCTION.single))}
       </p>
 
-      <h3 className="mt-8 font-bold">Kwa mwezi</h3>
+      <h3 className="mt-8 font-bold">{L.byMonth}</h3>
       {monthRows.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">Bado hakuna mauzo yaliyolipwa.</p>
+        <p className="mt-2 text-sm text-muted">{L.noSales}</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-2xl bg-card ring-1 ring-line">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-muted">
-              <tr><th className="px-4 py-3">Mwezi</th><th className="px-4 py-3">Mauzo</th><th className="px-4 py-3">Thamani</th><th className="px-4 py-3">Kamisheni</th></tr>
+              <tr><th className="px-4 py-3">{L.month}</th><th className="px-4 py-3">{L.sales}</th><th className="px-4 py-3">{L.value}</th><th className="px-4 py-3">{L.commission}</th></tr>
             </thead>
             <tbody>
               {monthRows.map(([ym, m]) => (
                 <tr key={ym} className="border-t border-line">
-                  <td className="px-4 py-3 font-semibold">{monthName(ym)}</td>
+                  <td className="px-4 py-3 font-semibold">{monthName(ym, L.months)}</td>
                   <td className="px-4 py-3">{m.count}</td>
                   <td className="px-4 py-3">{formatTZS(m.total)}</td>
                   <td className="px-4 py-3 font-bold">{formatTZS(m.commission)}</td>
@@ -71,14 +71,14 @@ export async function AffiliateReport({ code }: { code: string }) {
         </div>
       )}
 
-      <h3 className="mt-8 font-bold">Mauzo ya hivi karibuni</h3>
+      <h3 className="mt-8 font-bold">{L.recentSales}</h3>
       {real.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">Hakuna bado.</p>
+        <p className="mt-2 text-sm text-muted">{L.none}</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-2xl bg-card ring-1 ring-line">
           <table className="w-full text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-muted">
-              <tr><th className="px-4 py-3">Tarehe</th><th className="px-4 py-3">Oda</th><th className="px-4 py-3">Bei</th><th className="px-4 py-3">Kamisheni</th></tr>
+              <tr><th className="px-4 py-3">{L.date}</th><th className="px-4 py-3">{L.order}</th><th className="px-4 py-3">{L.price}</th><th className="px-4 py-3">{L.commission}</th></tr>
             </thead>
             <tbody>
               {[...real].reverse().slice(0, 50).map((s) => (
@@ -93,7 +93,7 @@ export async function AffiliateReport({ code }: { code: string }) {
           </table>
         </div>
       )}
-      {tests > 0 && <p className="mt-3 text-xs text-muted">Pia kuna mauzo {tests} ya majaribio (demo) ambayo hayahesabiwi.</p>}
+      {tests > 0 && <p className="mt-3 text-xs text-muted">{L.testSales(tests)}</p>}
     </div>
   );
 }

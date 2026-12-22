@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateCv } from "@/lib/generate";
 import { langsFor } from "@/lib/pricing";
 import { getOrder, getResults, incrAttempts, profileFor, resultKey, saveResult } from "@/lib/store";
+import { noteClaudeError, noteClaudeOk } from "@/lib/health";
 
 export const maxDuration = 300; // allow up to 5 minutes
 
@@ -41,9 +42,11 @@ export async function POST(req: Request) {
     const approved = index === 0 ? profileFor(order.preview, lang) : undefined;
     const cv = await generateCv(order.cvText, order.targets[index], lang, approved);
     await saveResult(order.id, key, cv);
+    await noteClaudeOk("cv");
     return Response.json({ key, cv });
   } catch (e) {
     console.error("generation failed", e);
+    await noteClaudeError("cv", e);
     return Response.json({ error: "generation_failed" }, { status: 500 });
   }
 }

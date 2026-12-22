@@ -4,6 +4,7 @@ import { z } from "zod";
 import { generatePreview } from "@/lib/generate";
 import { TargetInput } from "@/lib/order-input";
 import { langsFor } from "@/lib/pricing";
+import { noteClaudeError, noteClaudeOk } from "@/lib/health";
 import { allowFreePreview, newOrderId, savePreview } from "@/lib/store";
 
 export const maxDuration = 120;
@@ -28,11 +29,13 @@ export async function POST(req: Request) {
   const { cvText, target, language } = parsed.data;
   try {
     const preview = await generatePreview(cvText, target, langsFor(language));
+    await noteClaudeOk("preview");
     const previewId = newOrderId();
     await savePreview(previewId, preview);
     return Response.json({ previewId, preview });
   } catch (e) {
     console.error("preview failed", e);
+    await noteClaudeError("preview", e);
     return Response.json({ error: "failed" }, { status: 500 });
   }
 }

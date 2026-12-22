@@ -4,6 +4,7 @@ import { getAnalytics } from "@/lib/analytics";
 import { listSubscribers } from "@/lib/subscribers";
 import { AFFILIATES, commissionFor, isAffiliate } from "@/lib/affiliates-config";
 import { formatTZS } from "@/lib/pricing";
+import type { AdminDict } from "@/lib/admin-i18n";
 
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "–");
 const num = (n: number) => n.toLocaleString("en-US");
@@ -17,8 +18,8 @@ function Card({ title, children, className = "" }: { title: string; children: Re
   );
 }
 
-function Table({ rows, head }: { head: string[]; rows: (string | number)[][] }) {
-  if (!rows.length) return <p className="text-sm text-muted">Bado hakuna data.</p>;
+function Table({ rows, head, empty }: { head: string[]; rows: (string | number)[][]; empty: string }) {
+  if (!rows.length) return <p className="text-sm text-muted">{empty}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -39,7 +40,7 @@ function Table({ rows, head }: { head: string[]; rows: (string | number)[][] }) 
 
 const sorted = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
 
-export async function AnalyticsDashboard({ days }: { days: number }) {
+export async function AnalyticsDashboard({ days, L }: { days: number; L: AdminDict }) {
   await connection(); // always show live numbers
   const [a, subs] = await Promise.all([getAnalytics(days), listSubscribers()]);
   const u = a.unique;
@@ -47,16 +48,8 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
   const partnerOwed = a.paidInRange.reduce((n, o) => n + (isAffiliate(o.ref) ? commissionFor(o.ref, o.plan, o.amount) : 0), 0);
   const fromPartners = a.paidInRange.filter((o) => isAffiliate(o.ref));
 
-  const funnel: [string, number][] = [
-    ["Wageni (watu tofauti)", u.visitors ?? 0],
-    ["Walifungua ukurasa wa kutengeneza CV", u.builder_start ?? 0],
-    ["Waliweka CV yao", u.cv_added ?? 0],
-    ["Walichagua kazi wanayoomba", u.target_set ?? 0],
-    ["Waliona Wasifu wao bure", u.preview_viewed ?? 0],
-    ["Walibofya kulipa", u.order_created ?? 0],
-    ["Walilipa", u.paid ?? 0],
-    ["CV iliandikwa", u.cv_ready ?? 0],
-  ];
+  const counts = [u.visitors, u.builder_start, u.cv_added, u.target_set, u.preview_viewed, u.order_created, u.paid, u.cv_ready];
+  const funnel: [string, number][] = L.funnel.map((label, i) => [label, counts[i] ?? 0]);
   const top = Math.max(1, funnel[0][1]);
 
   const maxDaily = Math.max(1, ...a.daily.map((d) => d.visitors));
@@ -68,20 +61,21 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
   const templateDownloads = Object.entries(a.details)
     .filter(([k]) => k.startsWith("download_pdf|template="))
     .map(([k, v]) => [k.split("=")[1], v] as [string, number]);
-  const names: Record<string, string> = { classic: "Kawaida", modern: "Kisasa", minimal: "Rahisi" };
-  const statusLabel: Record<string, string> = { paid: "Imelipwa", pending: "Inasubiri", failed: "Imeshindwa" };
+  const names = L.templateNames;
+  const statusLabel = L.status;
+  const E = L.noData;
 
   return (
     <div className="space-y-6">
       {/* Overview */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {[
-          ["Wageni", num(u.visitors ?? 0)],
-          ["Kurasa zilizotazamwa", num(a.events.page_view ?? 0)],
-          ["Walioona Wasifu bure", num(u.preview_viewed ?? 0)],
-          ["Mauzo", num(a.paidInRange.length)],
-          ["Mapato", formatTZS(gross)],
-          ["Wageni → wanunuzi", pct(u.paid ?? 0, u.visitors ?? 0)],
+          [L.visitors, num(u.visitors ?? 0)],
+          [L.pageViews, num(a.events.page_view ?? 0)],
+          [L.sawPreview, num(u.preview_viewed ?? 0)],
+          [L.sales, num(a.paidInRange.length)],
+          [L.revenue, formatTZS(gross)],
+          [L.conversion, pct(u.paid ?? 0, u.visitors ?? 0)],
         ].map(([l, v], i) => (
           <div key={l} className={`rounded-2xl p-4 ${i === 4 ? "bg-ink text-white" : "bg-card ring-1 ring-line"}`}>
             <p className={`text-[11px] font-semibold uppercase tracking-wider ${i === 4 ? "text-white/60" : "text-muted"}`}>{l}</p>
@@ -91,17 +85,17 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
       </div>
 
       {/* Revenue split */}
-      <Card title="Mgawanyo wa mapato">
+      <Card title={L.split}>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-2xl bg-paper p-4"><p className="text-xs text-muted">Mapato yote</p><p className="text-xl font-extrabold">{formatTZS(gross)}</p></div>
-          <div className="rounded-2xl bg-paper p-4"><p className="text-xs text-muted">Kamisheni ya washirika ({fromPartners.length} mauzo)</p><p className="text-xl font-extrabold">{formatTZS(partnerOwed)}</p></div>
-          <div className="rounded-2xl bg-brand-soft p-4"><p className="text-xs text-brand">Sehemu yako</p><p className="text-xl font-extrabold text-brand">{formatTZS(gross - partnerOwed)}</p></div>
+          <div className="rounded-2xl bg-paper p-4"><p className="text-xs text-muted">{L.allRevenue}</p><p className="text-xl font-extrabold">{formatTZS(gross)}</p></div>
+          <div className="rounded-2xl bg-paper p-4"><p className="text-xs text-muted">{L.partnerCommission(fromPartners.length)}</p><p className="text-xl font-extrabold">{formatTZS(partnerOwed)}</p></div>
+          <div className="rounded-2xl bg-brand-soft p-4"><p className="text-xs text-brand">{L.yourShare}</p><p className="text-xl font-extrabold text-brand">{formatTZS(gross - partnerOwed)}</p></div>
         </div>
-        <p className="mt-3 text-xs text-muted">Kabla ya ada za Snippe na gharama za Claude.</p>
+        <p className="mt-3 text-xs text-muted">{L.beforeFees}</p>
       </Card>
 
       {/* Funnel */}
-      <Card title="Safari ya mteja: wanaishia wapi?">
+      <Card title={L.funnelTitle}>
         <div className="space-y-2.5">
           {funnel.map(([label, n], i) => {
             const prev = i > 0 ? funnel[i - 1][1] : n;
@@ -117,21 +111,21 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
                 <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-paper">
                   <div className="h-full rounded-full bg-brand" style={{ width: `${(n / top) * 100}%` }} />
                 </div>
-                {i > 0 && lost > 0 && <p className="mt-0.5 text-[11px] text-red-600">{num(lost)} waliishia hatua iliyotangulia ({pct(lost, prev)})</p>}
+                {i > 0 && lost > 0 && <p className="mt-0.5 text-[11px] text-red-600">{L.droppedOff(num(lost), pct(lost, prev))}</p>}
               </div>
             );
           })}
         </div>
         <p className="mt-4 text-xs text-muted">
-          Walipakua: PDF {num(u.download_pdf ?? 0)} · Word {num(u.download_word ?? 0)} · Walibofya &quot;Tengeneza CV kwa kazi hii&quot;: {num(u.job_click ?? 0)}
+          {L.downloads(num(u.download_pdf ?? 0), num(u.download_word ?? 0), num(u.job_click ?? 0))}
         </p>
       </Card>
 
       {/* Daily */}
-      <Card title="Kila siku">
+      <Card title={L.daily}>
         <div className="flex h-40 items-end gap-1">
           {a.daily.map((d) => (
-            <div key={d.day} className="group relative flex flex-1 flex-col items-center justify-end" title={`${d.day}: wageni ${d.visitors}, mauzo ${d.sales}`}>
+            <div key={d.day} className="group relative flex flex-1 flex-col items-center justify-end" title={L.dailyTip(d.day, d.visitors, d.sales)}>
               {d.sales > 0 && <span className="mb-0.5 text-[10px] font-bold text-brand">{d.sales}</span>}
               <div className="w-full rounded-t bg-brand/70" style={{ height: `${Math.max(2, (d.visitors / maxDaily) * 120)}px` }} />
             </div>
@@ -139,68 +133,69 @@ export async function AnalyticsDashboard({ days }: { days: number }) {
         </div>
         <div className="mt-1 flex justify-between text-[10px] text-muted">
           <span>{a.dayList[0]}</span>
-          <span>Urefu = wageni · Namba ya kijani = mauzo</span>
+          <span>{L.dailyLegend}</span>
           <span>{a.dayList[a.dayList.length - 1]}</span>
         </div>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Wanatoka wapi">
-          <Table head={["Chanzo", "Ziara", "Mauzo"]} rows={sorted(a.sources).map(([s, n]) => [s, num(n), salesBySource[s] ?? 0])} />
+        <Card title={L.sourcesTitle}>
+          <Table empty={E} head={[L.source, L.visits, L.sales]} rows={sorted(a.sources).map(([s, n]) => [s, num(n), salesBySource[s] ?? 0])} />
         </Card>
-        <Card title="Simu au kompyuta">
-          <Table head={["Kifaa", "Ziara"]} rows={sorted(a.devices).map(([d, n]) => [d === "mobile" ? "Simu" : d === "desktop" ? "Kompyuta" : d, num(n)])} />
+        <Card title={L.devicesTitle}>
+          <Table empty={E} head={[L.device, L.visits]} rows={sorted(a.devices).map(([d, n]) => [d === "mobile" ? L.mobile : d === "desktop" ? L.desktop : d, num(n)])} />
         </Card>
-        <Card title="Bidhaa">
+        <Card title={L.productsTitle}>
           <Table
-            head={["Bidhaa", "Mauzo", "Mapato"]}
+            empty={E}
+            head={[L.product, L.sales, L.revenue]}
             rows={[
-              ["CV moja", paidSingles.length, formatTZS(paidSingles.reduce((n, o) => n + o.amount, 0))],
-              ["Kifurushi cha CV 10", paidPacks.length, formatTZS(paidPacks.reduce((n, o) => n + o.amount, 0))],
+              [L.single, paidSingles.length, formatTZS(paidSingles.reduce((n, o) => n + o.amount, 0))],
+              [L.pack, paidPacks.length, formatTZS(paidPacks.reduce((n, o) => n + o.amount, 0))],
             ]}
           />
           <p className="mt-3 text-xs text-muted">
-            Lugha: Kiswahili {langCount("sw")} · Kiingereza {langCount("en")} · Zote mbili {langCount("both")} · Wenye picha:{" "}
-            {pct(a.paidInRange.filter((o) => o.photo).length, a.paidInRange.length)}
+            {L.langLine(langCount("sw"), langCount("en"), langCount("both"), pct(a.paidInRange.filter((o) => o.photo).length, a.paidInRange.length))}
           </p>
           {templateDownloads.length > 0 && (
-            <p className="mt-1 text-xs text-muted">Muundo uliopakuliwa: {templateDownloads.map(([t, n]) => `${names[t] ?? t} ${n}`).join(" · ")}</p>
+            <p className="mt-1 text-xs text-muted">{L.templates}: {templateDownloads.map(([t, n]) => `${names[t] ?? t} ${n}`).join(" · ")}</p>
           )}
         </Card>
-        <Card title="Wateja (tangu mwanzo)">
+        <Card title={L.customersTitle}>
           <Table
+            empty={E}
             head={["", ""]}
             rows={[
-              ["Wateja waliolipa", num(a.customers.total)],
-              ["Walionunua zaidi ya mara moja", `${num(a.customers.repeat)} (${pct(a.customers.repeat, a.customers.total)})`],
-              ["Walinunua CV moja kisha kifurushi", num(a.customers.upgraded)],
-              ["Mapato yote tangu mwanzo", formatTZS(a.customers.lifetimeRevenue)],
-              ["Wastani kwa mteja", formatTZS(a.customers.total ? Math.round(a.customers.lifetimeRevenue / a.customers.total) : 0)],
+              [L.paidCustomers, num(a.customers.total)],
+              [L.repeat, `${num(a.customers.repeat)} (${pct(a.customers.repeat, a.customers.total)})`],
+              [L.upgraded, num(a.customers.upgraded)],
+              [L.lifetime, formatTZS(a.customers.lifetimeRevenue)],
+              [L.average, formatTZS(a.customers.total ? Math.round(a.customers.lifetimeRevenue / a.customers.total) : 0)],
             ]}
           />
         </Card>
-        <Card title="Kurasa zinazotembelewa zaidi">
-          <Table head={["Ukurasa", "Mara"]} rows={sorted(a.paths).slice(0, 10).map(([p, n]) => [p, num(n)])} />
+        <Card title={L.pagesTitle}>
+          <Table empty={E} head={[L.page, L.times]} rows={sorted(a.paths).slice(0, 10).map(([p, n]) => [p, num(n)])} />
         </Card>
-        <Card title="Orodha ya mawasiliano">
+        <Card title={L.contactsTitle}>
           <p className="text-3xl font-extrabold">{num(subs.length)}</p>
           <p className="text-sm text-muted">
-            wamekubali kupokea ujumbe · kutoka &quot;Nafasi za kazi&quot;: {subs.filter((s) => s.source === "job_alerts").length} · kutoka malipo:{" "}
-            {subs.filter((s) => s.source === "checkout").length} · wenye barua pepe: {subs.filter((s) => s.email).length}
+            {L.contactsLine(subs.filter((s) => s.source === "job_alerts").length, subs.filter((s) => s.source === "checkout").length, subs.filter((s) => s.email).length)}
           </p>
         </Card>
       </div>
 
-      <Card title="Oda za hivi karibuni">
+      <Card title={L.ordersTitle}>
         <Table
-          head={["Muda", "Oda", "Bidhaa", "Lugha", "Bei", "Hali", "Chanzo", "Simu"]}
+          empty={E}
+          head={L.orderHead}
           rows={a.recentOrders.map((o) => [
             new Date(o.createdAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam", dateStyle: "short", timeStyle: "short" }),
             o.id.slice(0, 8),
-            o.plan === "pack10" ? "Kifurushi" : "CV moja",
+            o.plan === "pack10" ? L.packShort : L.single,
             o.language,
             formatTZS(o.amount),
-            `${statusLabel[o.status] ?? o.status}${o.demo ? " (majaribio)" : ""}`,
+            `${statusLabel[o.status] ?? o.status}${o.demo ? ` (${L.test})` : ""}`,
             isAffiliate(o.ref) ? AFFILIATES[o.ref].name : o.source,
             o.phoneMasked,
           ])}

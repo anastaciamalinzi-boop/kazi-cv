@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- we restore saved browser data / load the order when the page opens */
 // Remembers whether the visitor wants the website in Kiswahili or English.
 import { createContext, useContext, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
 import { t, type Dict, type UiLang } from "@/lib/i18n";
 
@@ -14,10 +15,15 @@ const Ctx = createContext<{ lang: UiLang; setLang: (l: UiLang) => void; d: Dict 
 export function LangProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<UiLang>("sw");
 
+  const router = useRouter();
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem("ui-lang");
-      if (saved === "en" || saved === "sw") setLangState(saved);
+      if (saved === "en" || saved === "sw") {
+        setLangState(saved);
+        document.cookie = `ui-lang=${saved}; path=/; max-age=31536000; samesite=lax`;
+      }
     } catch {}
   }, []);
 
@@ -27,6 +33,9 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("ui-lang", l);
     } catch {}
+    // Pages drawn on the server (dashboard, partner report) read the language from this cookie.
+    document.cookie = `ui-lang=${l}; path=/; max-age=31536000; samesite=lax`;
+    if (/^\/(admin|washirika)/.test(window.location.pathname)) router.refresh();
   };
 
   return <Ctx.Provider value={{ lang, setLang, d: t[lang] as Dict }}>{children}</Ctx.Provider>;

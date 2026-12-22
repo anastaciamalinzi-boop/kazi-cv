@@ -1,9 +1,10 @@
-// Download the contact list as a spreadsheet (CSV). Open: /api/admin/subscribers?key=YOUR_ADMIN_SECRET
+// Download the contact list as a spreadsheet (CSV). Works when signed in to /admin.
 import { listSubscribers, toCsv } from "@/lib/subscribers";
+import { isAdmin } from "@/lib/admin-auth";
 
 export async function GET(req: Request) {
   const key = new URL(req.url).searchParams.get("key");
-  if (!process.env.ADMIN_SECRET || key !== process.env.ADMIN_SECRET) return new Response("Not allowed", { status: 403 });
+  if (!(await isAdmin(key))) return new Response("Not allowed: sign in at /admin first", { status: 403 });
   const csv = toCsv(await listSubscribers());
   return new Response("﻿" + csv, {
     headers: {

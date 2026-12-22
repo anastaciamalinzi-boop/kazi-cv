@@ -8,6 +8,7 @@ import { Redis } from "@upstash/redis";
 import { z } from "zod";
 import { INDUSTRIES } from "./i18n";
 import { ALL_REGION_VALUES, OUTSIDE_TZ } from "./regions";
+import { noteClaudeError, noteClaudeOk } from "./health";
 
 export type Job = {
   id: string;
@@ -24,21 +25,16 @@ export type Job = {
   postedAt: string; // ISO date
 };
 
-// The feeds we read. Both sites allow automated access in their robots.txt.
-const SOURCES = [
-  {
-    name: "JobWebTanzania",
-    feeds: [
-      "https://www.jobwebtanzania.com/feed/",
-      "https://www.jobwebtanzania.com/feed/?paged=2",
-      "https://www.jobwebtanzania.com/feed/?paged=3",
-    ],
-  },
+// Where the adverts come from. All three sites allow automated access in their robots.txt.
+// RSS feeds are read as-is; ajira.co.tz has no useful feed, so its public job list page is read instead.
+const FEEDS = [
   { name: "AjiraYako", feeds: ["https://ajirayako.co.tz/job-category/nafasi-za-ajira/feed/"] },
+  { name: "JobWebTanzania", feeds: ["https://www.jobwebtanzania.com/feed/"] },
 ];
+const AJIRA_PAGES = ["https://ajira.co.tz/jobs/", "https://ajira.co.tz/jobs/page/2/", "https://ajira.co.tz/jobs/page/3/"];
 
 const USER_AGENT = "Mozilla/5.0 (compatible; PataKaziBot/1.0; job listings with links back to the source)";
-const STALE_AFTER_MS = 6 * 60 * 60 * 1000; // refresh at most every 6 hours
+const STALE_AFTER_MS = 3 * 60 * 60 * 1000; // refresh at most every 3 hours
 const MAX_NEW_PER_REFRESH = 40;
 const KEEP_DAYS = 45;
 const MAX_JOBS = 300;
@@ -86,7 +82,7 @@ export function isStale(updatedAt: number) {
 
 /* ------------------------------ reading the feeds ------------------------------ */
 
-type RawItem = { id: string; source: string; url: string; title: string; text: string; postedAt: string };
+type RawItem = { id: string; source: string; url: string; title: string; text: string; postedAt: string; needsDetail?: boolean };
 
 const stripHtml = (s: string) =>
   s
@@ -108,7 +104,7 @@ async function idFor(link: string) {
 export async function readFeeds(): Promise<RawItem[]> {
   const parser = new XMLParser({ ignoreAttributes: true, processEntities: true });
   const out: RawItem[] = [];
-  for (const src of SOURCES) {
+  for (const src of FEEDS) {
     for (const feed of src.feeds) {
       try {
         const res = await fetch(feed, { headers: { "User-Agent": USER_AGENT }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
@@ -134,7 +130,60 @@ export async function readFeeds(): Promise<RawItem[]> {
       }
     }
   }
+  out.push(...(await readAjiraList()));
   return out;
+}
+
+const decode = (s: string) => stripHtml(s);
+
+/** Reads the newest adverts from ajira.co.tz's job list pages (title, employer, place and category only). */
+async function readAjiraList(): Promise<RawItem[]> {
+  const out: RawItem[] = [];
+  for (const page of AJIRA_PAGES) {
+    try {
+      const res = await fetch(page, { headers: { "User-Agent": USER_AGENT }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) continue;
+      const html = await res.text();
+      for (const card of html.match(/<article class="maf-card[\s\S]*?<\/article>/g) ?? []) {
+        const link = card.match(/class="maf-card-t" href="(https:\/\/ajira\.co\.tz\/jobs\/[^"]+)">([\s\S]*?)<\/a>/);
+        if (!link) continue;
+        const company = decode(card.match(/class="maf-card-co"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? "");
+        const chips = Array.from(card.matchAll(/class="maf-chip[^"]*"[^>]*>([\s\S]*?)<\/(?:a|span)>/g), (m) => decode(m[1]));
+        out.push({
+          id: await idFor(link[1]),
+          source: "Ajira.co.tz",
+          url: link[1],
+          title: decode(link[2]),
+          text: [company && `Employer: ${company}`, chips.length && `Details: ${chips.join(" · ")}`].filter(Boolean).join("\n"),
+          postedAt: new Date().toISOString(),
+          needsDetail: true,
+        });
+      }
+    } catch (e) {
+      console.error("[jobs] page failed", page, e);
+    }
+  }
+  return out;
+}
+
+/** Opens one ajira.co.tz advert to get its full text and real posting date. */
+async function addDetail(item: RawItem): Promise<RawItem> {
+  try {
+    const res = await fetch(item.url, { headers: { "User-Agent": USER_AGENT }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return item;
+    const html = await res.text();
+    const posted = html.match(/"datePosted"\s*:\s*"([^"]+)"/)?.[1];
+    const main = html.match(/<main[\s\S]*?<\/main>/)?.[0] ?? html;
+    const body = stripHtml(main).replace(/\bAdvertisement\b/g, " ").replace(/\s+/g, " ");
+    const date = posted ? new Date(posted) : null;
+    return {
+      ...item,
+      text: `${item.text}\n${body}`.slice(0, 2500),
+      postedAt: date && !isNaN(date.getTime()) ? date.toISOString() : item.postedAt,
+    };
+  } catch {
+    return item;
+  }
 }
 
 /* ------------------------------ sorting with Claude ------------------------------ */
@@ -219,12 +268,18 @@ export async function refreshJobs(): Promise<{ added: number; total: number } | 
       .filter((r) => !known.has(r.id) && !rejected.has(r.id) && !seen.has(r.id) && seen.add(r.id))
       .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
       .slice(0, MAX_NEW_PER_REFRESH);
+    // ajira.co.tz list cards are short, so open each new advert for the full text (5 at a time).
+    for (let i = 0; i < fresh.length; i += 5) {
+      const part = await Promise.all(fresh.slice(i, i + 5).map((r) => (r.needsDetail ? addDetail(r) : r)));
+      fresh.splice(i, part.length, ...part);
+    }
 
     const added: Job[] = [];
     for (let i = 0; i < fresh.length; i += 10) {
       const batch = fresh.slice(i, i + 10);
       try {
         const results = await classify(batch);
+        await noteClaudeOk("jobs");
         for (const raw of batch) {
           const c = results.find((r) => r.ref === raw.id);
           if (!c || !c.isJobAdvert || c.region === OUTSIDE_TZ) {
@@ -248,11 +303,20 @@ export async function refreshJobs(): Promise<{ added: number; total: number } | 
         }
       } catch (e) {
         console.error("[jobs] classify failed", e);
+        await noteClaudeError("jobs", e);
       }
     }
 
+    // The same vacancy is often posted on several sites: keep only the first copy.
+    const dup = new Set<string>();
     const all = [...added, ...existing]
       .filter(stillOpen)
+      .filter((j) => {
+        const k = `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "");
+        if (j.title === "Various positions" ? false : dup.has(k)) return false;
+        dup.add(k);
+        return true;
+      })
       .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
       .slice(0, MAX_JOBS);
     await kvSet("jobs:list", all);
