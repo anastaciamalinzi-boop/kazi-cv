@@ -5,15 +5,12 @@ import "./globals.css";
 import { LangProvider } from "@/components/LangProvider";
 import { HelpButton } from "@/components/Header";
 import { Tracker } from "@/components/Tracker";
+import { siteMetadata } from "@/lib/site";
 
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"] });
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
-export const metadata: Metadata = {
-  title: "Pata Ajira: Pata kazi nzuri, kwa kutumia CV sahihi",
-  description:
-    "Tengeneza CV ya kitaalamu kwa Kiswahili au Kiingereza, iliyolengwa kwa kampuni unayoiomba. Angalia Wasifu wako bure, kisha lipa TZS 4,900 kwa M-Pesa, Mixx by Yas, Airtel Money au HaloPesa.",
-};
+export const metadata: Metadata = siteMetadata;
 
 export const viewport: Viewport = { themeColor: "#0b6e4f" };
 

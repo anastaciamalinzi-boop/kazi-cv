@@ -5,6 +5,7 @@ import { snippeCheckPayment, snippeConfigured, snippeCreatePayment } from "./sni
 import { recordSale } from "./affiliates";
 import { saveOrder, type Order } from "./store";
 import { saveOrderSummary, track } from "./analytics";
+import { SITE_URL } from "./site";
 
 export const provider: "snippe" | "clickpesa" | null = snippeConfigured
   ? "snippe"
@@ -39,7 +40,9 @@ export async function startPayment(order: Order, siteOrigin: string) {
       idempotencyKey: `${order.id}-${order.payAttempt}`,
       orderId: order.id,
       customer: customerFor(order),
-      webhookUrl: siteOrigin.startsWith("https://") ? `${siteOrigin}/api/payments/snippe` : undefined,
+      // Always the main address, so the notification never goes to a preview or a redirecting address.
+      // On a computer (http://localhost) there is no webhook: the site asks Snippe for the status instead.
+      webhookUrl: siteOrigin.startsWith("https://") ? `${SITE_URL}/api/payments/snippe` : undefined,
     });
     order.paymentRef = reference;
   } else if (provider === "clickpesa") {
