@@ -673,13 +673,44 @@ function Results({
   const cv = order.results[key];
   const state = gen[key] ?? (cv ? "idle" : "running");
 
-  function printPdf() {
-    if (!cv) return;
-    const prev = document.title;
-    document.title = `${cv.fullName.replace(/\s+/g, "_")}_${view === "cv" ? "CV" : "Cover_Letter"}_${active.lang.toUpperCase()}`;
+  const [pdfBusy, setPdfBusy] = useState(false);
+  // Downloads the PDF straight away (made on the server). If that fails, falls back to the print window.
+  async function printPdf() {
+    if (!cv || pdfBusy) return;
+    const name = `${cv.fullName.replace(/\s+/g, "_")}_${view === "cv" ? "CV" : "Cover_Letter"}_${active.lang.toUpperCase()}`;
     track("download_pdf", { template, lang: active.lang, doc: view, photo: showPhoto && order.photo ? "yes" : "no" });
-    window.print();
-    document.title = prev;
+    const area = document.getElementById("print-area");
+    setPdfBusy(true);
+    try {
+      if (!area) throw new Error("no area");
+      const css = Array.from(document.styleSheets)
+        .map((sh) => {
+          try {
+            return Array.from(sh.cssRules).map((r) => r.cssText).join("\n");
+          } catch {
+            return "";
+          }
+        })
+        .join("\n");
+      const res = await fetch("/api/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, html: area.innerHTML, css }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await res.blob());
+      a.download = `${name}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch {
+      const prev = document.title;
+      document.title = name;
+      window.print();
+      document.title = prev;
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   async function downloadWord() {
@@ -790,10 +821,10 @@ function Results({
             )}
             <button
               onClick={printPdf}
-              disabled={!cv || state === "running"}
+              disabled={!cv || state === "running" || pdfBusy}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-brand py-3 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
             >
-              <Download className="h-4 w-4" /> {S.pdf}
+              {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} {S.pdf}
             </button>
             <button
               onClick={downloadWord}

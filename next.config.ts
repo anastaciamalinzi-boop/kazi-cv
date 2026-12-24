@@ -4,6 +4,8 @@ import { AFFILIATES } from "./src/lib/affiliates-config";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // The server-side Chrome used to make PDFs needs its files included in the deployment.
+  outputFileTracingIncludes: { "/api/pdf": ["./node_modules/@sparticuz/chromium/bin/**"] },
   partialPrefetching: true,
   turbopack: {
     rules: {
