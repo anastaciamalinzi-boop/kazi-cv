@@ -16,7 +16,7 @@ import { adminConfigured, isAdmin } from "@/lib/admin-auth";
 import { adminLang, adminT, type AdminDict, type AdminLang } from "@/lib/admin-i18n";
 import { signIn, signOut, toggleSale } from "./actions";
 
-export const metadata: Metadata = { title: "Dashboard · Pata Kazi", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Dashboard · Pata Ajira", robots: { index: false, follow: false } };
 
 type SP = Promise<{ key?: string; days?: string; e?: string }>;
 const RANGES = [1, 7, 30, 90];

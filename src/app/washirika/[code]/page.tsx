@@ -8,7 +8,7 @@ import { partnerKey } from "@/lib/affiliates";
 import { formatTZS } from "@/lib/pricing";
 import { adminLang, adminT } from "@/lib/admin-i18n";
 
-export const metadata: Metadata = { title: "Ripoti ya mshirika · Pata Kazi", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Ripoti ya mshirika · Pata Ajira", robots: { index: false, follow: false } };
 
 type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ key?: string }> };
 

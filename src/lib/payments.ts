@@ -24,8 +24,8 @@ function customerFor(order: Order) {
   const email = order.preview?.email?.trim() ?? "";
   return {
     firstname: parts[0] ?? "Mteja",
-    lastname: parts.slice(1).join(" ") || "Pata Kazi",
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : process.env.PAYMENT_FALLBACK_EMAIL || "wateja@patakazi.co.tz",
+    lastname: parts.slice(1).join(" ") || "Pata Ajira",
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : process.env.PAYMENT_FALLBACK_EMAIL || "wateja@pataajira.co.tz",
   };
 }
 

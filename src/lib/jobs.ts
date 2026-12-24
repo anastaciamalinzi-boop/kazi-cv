@@ -33,7 +33,7 @@ const FEEDS = [
 ];
 const AJIRA_PAGES = ["https://ajira.co.tz/jobs/", "https://ajira.co.tz/jobs/page/2/", "https://ajira.co.tz/jobs/page/3/"];
 
-const USER_AGENT = "Mozilla/5.0 (compatible; PataKaziBot/1.0; job listings with links back to the source)";
+const USER_AGENT = "Mozilla/5.0 (compatible; PataAjiraBot/1.0; job listings with links back to the source)";
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000; // refresh at most every 3 hours
 const MAX_NEW_PER_REFRESH = 40;
 const KEEP_DAYS = 45;

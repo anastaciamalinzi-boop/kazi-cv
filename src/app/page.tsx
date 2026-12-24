@@ -28,7 +28,7 @@ export default function Home() {
         {/* HERO */}
         <section className="mx-auto max-w-6xl px-4 pb-10 pt-14 text-center sm:pt-20">
           <p className="text-sm font-medium text-fg/70">
-            Pata Kazi <span className="mx-2 text-line">|</span>
+            Pata Ajira <span className="mx-2 text-line">|</span>
             <span className="text-brand">{d.hero.badge}</span>
           </p>
           <h1 className="mx-auto mt-5 max-w-4xl text-[42px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-6xl md:text-7xl">
@@ -262,7 +262,7 @@ export default function Home() {
       <footer className="border-t border-line bg-card py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-muted sm:flex-row">
           <Logo />
-          <p>© 2026 Pata Kazi · {d.footer}</p>
+          <p>© 2026 Pata Ajira · {d.footer}</p>
         </div>
       </footer>
     </>

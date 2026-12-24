@@ -10,10 +10,10 @@ import { LogoMark } from "./LogoMark";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight" aria-label="Pata Kazi">
+    <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight" aria-label="Pata Ajira">
       <LogoMark size={34} />
       <span className="tracking-tight">
-        PATA <span className="text-brand">KAZI</span>
+        PATA <span className="text-brand">AJIRA</span>
       </span>
     </Link>
   );

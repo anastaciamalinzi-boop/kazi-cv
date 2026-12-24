@@ -47,7 +47,7 @@ export const t = {
       },
     },
     why: {
-      title: "Kwa nini Pata Kazi?",
+      title: "Kwa nini Pata Ajira?",
       items: [
         { t: "Imeandikwa kama na mtaalamu wa HR", d: "Inafuata kile waajiri wa Tanzania wanachotafuta, si template ya nje." },
         { t: "Ukweli tu", d: "Hatutungi kazi, vyeti wala tarehe. Tunaboresha ulichonacho na kukwambia kinachokosekana." },
@@ -99,7 +99,7 @@ export const t = {
       empty: "Hakuna kazi zinazolingana na uchaguzi wako.",
       loading: "Inapakia nafasi za kazi…",
       collecting: "Tunakusanya nafasi mpya za kazi sasa hivi. Rudi baada ya dakika chache.",
-      note: "Matangazo yanatoka JobWebTanzania na AjiraYako. Thibitisha taarifa kwenye tangazo la asili kabla ya kuomba. Pata Kazi haiajiri wala haitoi kazi hizi.",
+      note: "Matangazo yanatoka Ajira.co.tz, JobWebTanzania na AjiraYako. Thibitisha taarifa kwenye tangazo la asili kabla ya kuomba. Pata Ajira haiajiri wala haitoi kazi hizi.",
       requirements: "Mahitaji makuu",
       count: "kazi",
     },
@@ -110,7 +110,7 @@ export const t = {
       email: "Barua pepe (si lazima)",
       anyIndustry: "Sekta yoyote",
       anyRegion: "Mkoa wowote",
-      consent: "Nakubali kupokea ujumbe kuhusu nafasi za kazi na huduma za Pata Kazi. Naweza kujiondoa wakati wowote kwa kujibu STOP.",
+      consent: "Nakubali kupokea ujumbe kuhusu nafasi za kazi na huduma za Pata Ajira. Naweza kujiondoa wakati wowote kwa kujibu STOP.",
       submit: "Nijulishe",
       done: "Asante! Tutakutumia nafasi mpya zinazokufaa.",
       badPhone: "Namba si sahihi. Mfano: 0712 345 678",
@@ -289,7 +289,7 @@ export const t = {
       },
     },
     why: {
-      title: "Why Pata Kazi?",
+      title: "Why Pata Ajira?",
       items: [
         { t: "Written like an HR expert would", d: "Built around what Tanzanian employers look for, not a foreign template." },
         { t: "Only the truth", d: "We never invent jobs, certificates or dates. We sharpen what you have and tell you what's missing." },
@@ -341,7 +341,7 @@ export const t = {
       empty: "No jobs match your filters.",
       loading: "Loading job openings…",
       collecting: "We're collecting new job openings right now. Check back in a few minutes.",
-      note: "Adverts come from JobWebTanzania and AjiraYako. Check the details on the original advert before applying. Pata Kazi does not hire for or offer these jobs.",
+      note: "Adverts come from Ajira.co.tz, JobWebTanzania and AjiraYako. Check the details on the original advert before applying. Pata Ajira does not hire for or offer these jobs.",
       requirements: "Key requirements",
       count: "jobs",
     },
@@ -352,7 +352,7 @@ export const t = {
       email: "Email (optional)",
       anyIndustry: "Any industry",
       anyRegion: "Any region",
-      consent: "I agree to receive messages about job openings and Pata Kazi services. I can unsubscribe any time by replying STOP.",
+      consent: "I agree to receive messages about job openings and Pata Ajira services. I can unsubscribe any time by replying STOP.",
       submit: "Notify me",
       done: "Thank you! We'll send you openings that suit you.",
       badPhone: "Invalid number. Example: 0712 345 678",

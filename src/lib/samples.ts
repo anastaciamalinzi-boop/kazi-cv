@@ -1,4 +1,4 @@
-// Example CVs shown on the home page. Written by Pata Kazi during testing, from a sample (fictional) CV.
+// Example CVs shown on the home page. Written by Pata Ajira during testing, from a sample (fictional) CV.
 import type { CV } from "./cv-schema";
 
 // Example photo for the sample CVs: free stock photo from Unsplash (Unsplash License, free for commercial use),

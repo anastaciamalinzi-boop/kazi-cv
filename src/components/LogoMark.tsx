@@ -1,4 +1,4 @@
-// The Pata Kazi logo mark: a briefcase with a gold "sahihi" tick.
+// The Pata Ajira logo mark: a briefcase with a gold "sahihi" tick.
 // The same drawing is used for the browser-tab icon (src/app/icon.svg) and the logo files in public/brand.
 export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
   return (

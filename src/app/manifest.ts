@@ -1,10 +1,10 @@
-// Lets people add Pata Kazi to their phone's home screen, with the logo as the app icon.
+// Lets people add Pata Ajira to their phone's home screen, with the logo as the app icon.
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Pata Kazi",
-    short_name: "Pata Kazi",
+    name: "Pata Ajira",
+    short_name: "Pata Ajira",
     description: "Pata kazi nzuri, kwa kutumia CV sahihi.",
     start_url: "/",
     display: "standalone",
