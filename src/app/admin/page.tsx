@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Download, Lock, LogOut } from "lucide-react";
 import { Header } from "@/components/Header";
@@ -11,10 +12,12 @@ import { AnalyticsDashboard } from "@/components/AnalyticsDashboard";
 import { AFFILIATES } from "@/lib/affiliates-config";
 import { partnerKey } from "@/lib/affiliates";
 import { getClaudeHealth } from "@/lib/health";
-import { getJobs } from "@/lib/jobs";
+import { getJobs, getPostedJobIds } from "@/lib/jobs";
+import { buildPost, pickJobs } from "@/lib/whatsapp-post";
+import { WhatsAppPost } from "@/components/WhatsAppPost";
 import { adminConfigured, isAdmin } from "@/lib/admin-auth";
 import { adminLang, adminT, type AdminDict, type AdminLang } from "@/lib/admin-i18n";
-import { signIn, signOut, toggleSale } from "./actions";
+import { markPosted, signIn, signOut, toggleSale } from "./actions";
 
 export const metadata: Metadata = { title: "Dashboard · Pata Ajira", robots: { index: false, follow: false } };
 
@@ -45,6 +48,17 @@ function SignInForm({ L, error }: { L: AdminDict; error?: string }) {
       <button className="mt-5 w-full rounded-full bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark">{L.signIn}</button>
     </form>
   );
+}
+
+async function TodaysPost({ L }: { L: AdminDict }) {
+  await connection();
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "kazi-cv.vercel.app";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const [{ jobs }, posted] = await Promise.all([getJobs(), getPostedJobIds()]);
+  const picked = pickJobs(jobs, posted);
+  const { count, ...labels } = L.wa;
+  return <WhatsAppPost text={buildPost(picked, `${proto}://${host}`)} ids={picked.map((j) => j.id)} L={labels} countLabel={count(picked.length)} markPosted={markPosted} />;
 }
 
 async function SystemStatus({ L, lang }: { L: AdminDict; lang: AdminLang }) {
@@ -116,6 +130,8 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
       </div>
 
       <SystemStatus L={L} lang={lang} />
+
+      <TodaysPost L={L} />
 
       <AnalyticsDashboard days={days} L={L} />
 

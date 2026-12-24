@@ -321,6 +321,21 @@ export function Builder() {
 
       {step === 0 && (
         <Card title={B.s1.title} sub={B.s1.sub}>
+          {job && (
+            <div className="mb-6 rounded-2xl bg-brand-soft p-4 text-sm">
+              <div className="flex items-start gap-3">
+                <Briefcase className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+                <div>
+                  <p className="font-semibold text-brand">{B.s1.jobIntro}</p>
+                  <p className="font-bold">{job.title}{job.company ? ` · ${job.company}` : ""}</p>
+                  {job.summary[uiLang] && <p className="mt-1 text-fg/70">{job.summary[uiLang]}</p>}
+                  <a href={job.url} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-brand underline underline-offset-2">
+                    {B.s1.jobAdvert}
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
           <CvInput value={cvText} onChange={setCvText} />
           <PhotoInput value={photo} onChange={setPhoto} />
           <Nav onNext={() => {

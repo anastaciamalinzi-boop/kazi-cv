@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { endSession, isAdmin, loginAllowed, passwordMatches, startSession } from "@/lib/admin-auth";
 import { setSaleRemoved } from "@/lib/affiliates";
+import { markJobsPosted } from "@/lib/jobs";
 import { revalidatePath } from "next/cache";
 
 export async function signIn(formData: FormData) {
@@ -29,4 +30,10 @@ export async function toggleSale(formData: FormData) {
   await setSaleRemoved(code, orderId, formData.get("removed") === "1");
   revalidatePath("/admin");
   redirect("/admin");
+}
+
+/** Remembers which jobs went into today's WhatsApp post. */
+export async function markPosted(ids: string[]) {
+  if (!(await isAdmin())) return;
+  await markJobsPosted(ids.filter((id) => typeof id === "string").slice(0, 50));
 }

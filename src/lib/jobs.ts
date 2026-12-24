@@ -327,3 +327,12 @@ export async function refreshJobs(): Promise<{ added: number; total: number } | 
     await releaseLock();
   }
 }
+
+// ---- Daily WhatsApp post: remembers which jobs were already posted, so each day's post only has new ones.
+export async function getPostedJobIds(): Promise<string[]> {
+  return (await kvGet<string[]>("wa:posted")) ?? [];
+}
+export async function markJobsPosted(ids: string[]) {
+  const all = [...new Set([...(await getPostedJobIds()), ...ids])].slice(-3000);
+  await kvSet("wa:posted", all);
+}
