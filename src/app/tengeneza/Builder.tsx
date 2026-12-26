@@ -90,6 +90,8 @@ export function Builder() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [showPhoto, setShowPhoto] = useState(true);
   const [job, setJob] = useState<JobInfo | null>(null);
+  // The job link points to an advert that has closed (or no longer exists).
+  const [jobClosed, setJobClosed] = useState<{ title: string; company: string } | null>(null);
   const [previewLang, setPreviewLang] = useState<Lang | null>(null);
   const [optIn, setOptIn] = useState(false);
   // Partner discount: applied automatically after a partner's link, or by typing their promo code.
@@ -144,7 +146,15 @@ export function Builder() {
   useEffect(() => {
     if (!jobParam || orderParam) return;
     fetch(`/api/jobs/${jobParam}`)
-      .then((r) => (r.ok ? r.json() : null))
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        if (r.status === 410 || r.status === 404) {
+          const b = await r.json().catch(() => ({}));
+          setJobClosed({ title: b.title ?? "", company: b.company ?? "" });
+          track("job_link_closed");
+        }
+        return null;
+      })
       .then((j: JobInfo | null) => {
         if (!j) return;
         setJob(j);
@@ -321,6 +331,25 @@ export function Builder() {
 
       {step === 0 && (
         <Card title={B.s1.title} sub={B.s1.sub}>
+          {jobClosed && !job && (
+            <div role="status" className="mb-6 rounded-2xl bg-accent-soft p-4 text-sm">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+                <div>
+                  <p className="font-bold">{B.s1.jobClosedTitle}</p>
+                  <p className="mt-1 text-fg/80">
+                    {jobClosed.title
+                      ? B.s1.jobClosedNamed.replace("{job}", [jobClosed.title, jobClosed.company].filter(Boolean).join(" – "))
+                      : B.s1.jobClosedText}
+                  </p>
+                  <Link href="/kazi" className="mt-2 inline-block font-semibold text-brand underline underline-offset-2">
+                    {B.s1.jobClosedLink}
+                  </Link>
+                  <p className="mt-2 text-xs text-muted">{B.s1.jobClosedStill}</p>
+                </div>
+              </div>
+            </div>
+          )}
           {job && (
             <div className="mb-6 rounded-2xl bg-brand-soft p-4 text-sm">
               <div className="flex items-start gap-3">

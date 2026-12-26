@@ -71,9 +71,51 @@ export async function getJobs(): Promise<{ jobs: Job[]; updatedAt: number }> {
   return { jobs: jobs ?? [], updatedAt: meta?.updatedAt ?? 0 };
 }
 
+// ---- Stable job links -------------------------------------------------------------------------
+// A job's ID never changes while its advert is listed. Sites sometimes re-post the same vacancy under
+// a new web address (= a new raw ID); that copy is merged into the existing job and its ID is
+// remembered as an alias. Jobs that leave the list are remembered too, so old links still say
+// "this job has closed" (or open the re-posted advert, if there is one).
+
+/** Same employer + same title = same vacancy. */
+export const jobKey = (j: { company: string; title: string }) => `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "");
+type GoneJob = { title: string; company: string; key: string; at: number };
+
+// Links shared before stable IDs existed, whose job had already been re-posted under a new ID.
+const LEGACY_ALIASES: Record<string, string> = {
+  ad739532403fce9a: "932f7c8ed0fc6e77", // Sales Officer (10), CPJ Group
+  "32853cabae2344eb": "e678a996dd057c62", // Accountant (5), CPJ Group
+  "5dd58b4ac4780718": "65ae374e89423393", // Finance Manager, Africa Healthcare Network
+  "044a2453d8b6245f": "fb1adf3330db52f6", // Chief Internal Auditor, SHIRECU
+  dd1f16f4780945d3: "83d13be10d52782a", // Human Resource Officer, Fountain Gate Academy
+};
+
+const tzToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Dar_es_Salaam" });
+const deadlinePassed = (j: Job) => !!j.deadline && /^\d{4}-\d{2}-\d{2}$/.test(j.deadline) && j.deadline < tzToday();
+
+export type JobLookup = { status: "open"; job: Job } | { status: "closed"; title: string; company: string } | { status: "unknown" };
+
+/** Finds the job behind any ID ever given out: current, re-posted (alias) or closed. */
+export async function findJob(id: string): Promise<JobLookup> {
+  const [{ jobs }, aliases, gone] = await Promise.all([
+    getJobs(),
+    kvGet<Record<string, string>>("jobs:aliases"),
+    kvGet<Record<string, GoneJob>>("jobs:gone"),
+  ]);
+  const map = { ...LEGACY_ALIASES, ...(aliases ?? {}) };
+  const ids = [id];
+  for (let i = 0; i < 5 && map[ids[ids.length - 1]]; i++) ids.push(map[ids[ids.length - 1]]);
+  let job = ids.map((x) => jobs.find((j) => j.id === x)).find(Boolean);
+  const was = ids.map((x) => gone?.[x]).find(Boolean);
+  if (!job && was) job = jobs.find((j) => jobKey(j) === was.key); // the same vacancy, advertised again
+  if (job) return deadlinePassed(job) ? { status: "closed", title: job.title, company: job.company } : { status: "open", job };
+  if (was) return { status: "closed", title: was.title, company: was.company };
+  return { status: "unknown" };
+}
+
 export async function getJob(id: string): Promise<Job | null> {
-  const { jobs } = await getJobs();
-  return jobs.find((j) => j.id === id) ?? null;
+  const r = await findJob(id);
+  return r.status === "open" ? r.job : null;
 }
 
 export function isStale(updatedAt: number) {
@@ -255,6 +297,37 @@ function stillOpen(j: Job) {
   return Date.now() - new Date(j.postedAt).getTime() < KEEP_DAYS * 86_400_000;
 }
 
+/**
+ * Combines the listed jobs with newly found ones. The same vacancy is often posted on several sites,
+ * or re-posted on one site under a new address: the copy already listed is kept (so its ID and links
+ * stay the same) and the other copy's ID becomes an alias of it. Jobs that leave the list are added
+ * to `gone`, so old links can still say the job has closed. Changes `aliases` and `gone` in place.
+ */
+export function mergeJobs(existing: Job[], added: Job[], aliases: Record<string, string>, gone: Record<string, GoneJob>) {
+  const kept = new Map<string, Job>();
+  const unique: Job[] = [];
+  for (const j of [...existing, ...added].filter(stillOpen)) {
+    const k = jobKey(j);
+    const first = j.title === "Various positions" ? undefined : kept.get(k);
+    if (!first) {
+      kept.set(k, j);
+      unique.push(j);
+      continue;
+    }
+    aliases[j.id] = first.id;
+    // A re-post on the same site may have a new address or a new deadline: use the newest details.
+    if (j.source === first.source && added.includes(j)) {
+      Object.assign(first, { url: j.url, deadline: j.deadline || first.deadline, positions: j.positions });
+    }
+  }
+  const all = unique.sort((a, b) => b.postedAt.localeCompare(a.postedAt)).slice(0, MAX_JOBS);
+  const listed = new Set(all.map((j) => j.id));
+  for (const j of existing) {
+    if (!listed.has(j.id) && !aliases[j.id]) gone[j.id] = { title: j.title, company: j.company, key: jobKey(j), at: Date.now() };
+  }
+  return all;
+}
+
 /** Reads the feeds, sorts any new adverts, and saves the list. Safe to call often: it locks and skips if busy. */
 export async function refreshJobs(): Promise<{ added: number; total: number } | null> {
   if (!(await takeLock())) return null;
@@ -307,18 +380,12 @@ export async function refreshJobs(): Promise<{ added: number; total: number } | 
       }
     }
 
-    // The same vacancy is often posted on several sites: keep only the first copy.
-    const dup = new Set<string>();
-    const all = [...added, ...existing]
-      .filter(stillOpen)
-      .filter((j) => {
-        const k = `${j.company}|${j.title}`.toLowerCase().replace(/[^a-z0-9|]/g, "");
-        if (j.title === "Various positions" ? false : dup.has(k)) return false;
-        dup.add(k);
-        return true;
-      })
-      .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
-      .slice(0, MAX_JOBS);
+    const aliases = (await kvGet<Record<string, string>>("jobs:aliases")) ?? {};
+    const gone = (await kvGet<Record<string, GoneJob>>("jobs:gone")) ?? {};
+    const all = mergeJobs(existing, added, aliases, gone);
+    const newest = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).slice(-5000));
+    await kvSet("jobs:aliases", newest(aliases));
+    await kvSet("jobs:gone", newest(gone));
     await kvSet("jobs:list", all);
     await kvSet("jobs:rejected", Array.from(rejected).slice(-1000));
     await kvSet("jobs:meta", { updatedAt: Date.now() });
