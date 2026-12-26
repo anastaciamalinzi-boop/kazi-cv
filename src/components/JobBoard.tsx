@@ -3,7 +3,7 @@
 // already filled in for that job.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Briefcase, CalendarClock, ExternalLink, Loader2, MapPin, Search, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, Briefcase, CalendarClock, ExternalLink, Loader2, MapPin, Search, Sparkles } from "lucide-react";
 import { useLang } from "./LangProvider";
 import { INDUSTRIES } from "@/lib/i18n";
 import { regionLabel } from "@/lib/regions";
@@ -121,6 +121,11 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                 </span>
               </div>
               <p className="mt-3 flex-1 text-sm leading-relaxed text-fg/75">{j.summary[lang] || j.summary.en}</p>
+              {j.freeEmail && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2 text-xs font-medium text-fg/85">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b86e0a]" /> {J.freeEmail}
+                </p>
+              )}
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <Link
                   href={`/tengeneza?job=${j.id}`}

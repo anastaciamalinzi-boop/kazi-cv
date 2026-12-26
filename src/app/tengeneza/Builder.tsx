@@ -20,7 +20,7 @@ import { formatTZS, langsFor, PACK_SIZE, priceFor, type Lang, type LanguageChoic
 type Target = { industry: string; company: string; role: string; jobDescription: string };
 type Profile = { headline: string; summary: string };
 type Preview = { fullName: string; phone: string; email: string; location: string; profiles: Partial<Record<Lang, Profile>> };
-type JobInfo = { id: string; title: string; company: string; industry: string; url: string; summary: { sw: string; en: string }; requirements: string[] };
+type JobInfo = { id: string; title: string; company: string; industry: string; url: string; summary: { sw: string; en: string }; requirements: string[]; freeEmail?: boolean };
 
 /** Turns a saved preview (new or older format) into the new format. */
 function normalizePreview(p: unknown): Preview | null {
@@ -361,6 +361,11 @@ export function Builder() {
                   <a href={job.url} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-brand underline underline-offset-2">
                     {B.s1.jobAdvert}
                   </a>
+                  {job.freeEmail && (
+                    <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent-soft px-3 py-2 text-xs font-medium text-fg/85">
+                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b86e0a]" /> {d.jobs.freeEmail}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

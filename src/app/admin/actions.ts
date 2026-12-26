@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { endSession, isAdmin, loginAllowed, passwordMatches, startSession } from "@/lib/admin-auth";
 import { setSaleRemoved } from "@/lib/affiliates";
-import { markJobsPosted } from "@/lib/jobs";
+import { markJobsPosted, setEmployerConfirmed } from "@/lib/jobs";
 import { revalidatePath } from "next/cache";
 
 export async function signIn(formData: FormData) {
@@ -36,4 +36,12 @@ export async function toggleSale(formData: FormData) {
 export async function markPosted(ids: string[]) {
   if (!(await isAdmin())) return;
   await markJobsPosted(ids.filter((id) => typeof id === "string").slice(0, 50));
+}
+
+/** Shows (confirms) or hides again the jobs of an employer on the hidden list. */
+export async function toggleEmployer(formData: FormData) {
+  if (!(await isAdmin())) redirect("/admin");
+  await setEmployerConfirmed(String(formData.get("name") ?? ""), formData.get("confirm") === "1");
+  revalidatePath("/admin");
+  redirect("/admin");
 }

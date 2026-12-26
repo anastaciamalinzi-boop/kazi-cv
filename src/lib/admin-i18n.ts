@@ -105,6 +105,15 @@ const sw = {
   status: { paid: "Imelipwa", pending: "Inasubiri", failed: "Imeshindwa" } as Record<string, string>,
   test: "majaribio",
   // partners
+  hidden: {
+    title: "Waajiri waliofichwa",
+    help: "Kazi za waajiri hawa hazionekani kwenye tovuti wala kwenye tangazo la WhatsApp mpaka uzithibitishe.",
+    count: (n: number) => `Kazi ${n} kwenye orodha`,
+    hiddenNow: "Zimefichwa",
+    shown: "Zimethibitishwa, zinaonekana",
+    confirm: "Thibitisha na onyesha",
+    hide: "Ficha tena",
+  },
   wa: {
     title: "Tangazo la WhatsApp la leo",
     help: "Kazi mpya ambazo bado hujatuma. Bonyeza Nakili, fungua Channel yako ya WhatsApp, bandika na utume. Kesho zitaonekana kazi mpya tu.",
@@ -236,6 +245,15 @@ const en: AdminDict = {
   orderHead: ["Time", "Order", "Product", "Language", "Price", "Status", "Source", "Phone"],
   status: { paid: "Paid", pending: "Waiting", failed: "Failed" },
   test: "test",
+  hidden: {
+    title: "Hidden employers",
+    help: "Jobs from these employers don't appear on the site or in the WhatsApp post until you confirm them.",
+    count: (n) => `${n} jobs in the list`,
+    hiddenNow: "Hidden",
+    shown: "Confirmed, visible",
+    confirm: "Confirm and show",
+    hide: "Hide again",
+  },
   wa: {
     title: "Today's WhatsApp post",
     help: "New jobs you haven't posted yet. Press Copy, open your WhatsApp Channel, paste and send. Tomorrow only new jobs will show.",

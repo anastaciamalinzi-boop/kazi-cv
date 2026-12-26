@@ -23,6 +23,8 @@ export type Job = {
   summary: { sw: string; en: string };
   requirements: string[];
   postedAt: string; // ISO date
+  freeEmail?: boolean; // applications go to a free email address (Gmail, Yahoo, Hotmail, Outlook)
+  emailChecked?: boolean; // the advert has been checked for that
 };
 
 // Where the adverts come from. All three sites allow automated access in their robots.txt.
@@ -98,7 +100,7 @@ export type JobLookup = { status: "open"; job: Job } | { status: "closed"; title
 /** Finds the job behind any ID ever given out: current, re-posted (alias) or closed. */
 export async function findJob(id: string): Promise<JobLookup> {
   const [{ jobs }, aliases, gone] = await Promise.all([
-    getJobs(),
+    getPublicJobs(), // hidden employers' jobs are treated as unavailable
     kvGet<Record<string, string>>("jobs:aliases"),
     kvGet<Record<string, GoneJob>>("jobs:gone"),
   ]);
@@ -124,7 +126,43 @@ export function isStale(updatedAt: number) {
 
 /* ------------------------------ reading the feeds ------------------------------ */
 
-type RawItem = { id: string; source: string; url: string; title: string; text: string; postedAt: string; needsDetail?: boolean };
+type RawItem = { id: string; source: string; url: string; title: string; text: string; postedAt: string; needsDetail?: boolean; freeEmail?: boolean };
+
+// ---- Safety rules ------------------------------------------------------------------------------
+
+/** Free email services. An employer receiving applications on one of these gets a warning on the job. */
+const FREE_EMAIL = /[a-z0-9._%+-]+\s*(?:@|\[\s*at\s*\]|\(\s*at\s*\))\s*(?:gmail|googlemail|yahoo|ymail|hotmail|outlook)\s*(?:\.|\[\s*dot\s*\]|\(\s*dot\s*\)|\s+dot\s+)\s*[a-z]{2,}/i;
+/** Looks for a free email address in an advert (its HTML, so mailto: links count too). */
+export const usesFreeEmail = (htmlOrText: string) => FREE_EMAIL.test(htmlOrText.replace(/&#0*64;|&commat;/gi, "@"));
+
+/**
+ * Employers whose jobs stay hidden from the site until the owner confirms them on the dashboard.
+ * Matched on the employer's name, ignoring case, spaces and "Limited"/"Ltd".
+ */
+export const HIDDEN_EMPLOYERS = ["CPJ Group"];
+const employerKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const hiddenRuleFor = (company: string) => HIDDEN_EMPLOYERS.find((h) => employerKey(company).includes(employerKey(h)));
+
+export async function getConfirmedEmployers(): Promise<string[]> {
+  return (await kvGet<string[]>("jobs:confirmed-employers")) ?? [];
+}
+export async function setEmployerConfirmed(name: string, confirmed: boolean) {
+  if (!HIDDEN_EMPLOYERS.includes(name)) return;
+  const now = new Set(await getConfirmedEmployers());
+  if (confirmed) now.add(name);
+  else now.delete(name);
+  await kvSet("jobs:confirmed-employers", [...now]);
+}
+const isHidden = (j: Job, confirmed: string[]) => {
+  const rule = hiddenRuleFor(j.company);
+  return !!rule && !confirmed.includes(rule);
+};
+
+/** The jobs visitors may see (hidden employers left out). */
+export async function getPublicJobs(): Promise<{ jobs: Job[]; updatedAt: number }> {
+  const [{ jobs, updatedAt }, confirmed] = await Promise.all([getJobs(), getConfirmedEmployers()]);
+  return { jobs: jobs.filter((j) => !isHidden(j, confirmed)), updatedAt };
+}
 
 const stripHtml = (s: string) =>
   s
@@ -157,13 +195,15 @@ export async function readFeeds(): Promise<RawItem[]> {
         for (const it of items) {
           const link = String(it.link ?? "").trim();
           if (!link.startsWith("http")) continue;
-          const body = stripHtml(String(it["content:encoded"] ?? it.description ?? ""));
+          const html = String(it["content:encoded"] ?? it.description ?? "");
+          const body = stripHtml(html);
           out.push({
             id: await idFor(link),
             source: src.name,
             url: link,
             title: stripHtml(String(it.title ?? "")),
             text: body.slice(0, 2500),
+            freeEmail: usesFreeEmail(html),
             postedAt: new Date(it.pubDate ?? Date.now()).toISOString(),
           });
         }
@@ -221,10 +261,26 @@ async function addDetail(item: RawItem): Promise<RawItem> {
     return {
       ...item,
       text: `${item.text}\n${body}`.slice(0, 2500),
+      freeEmail: item.freeEmail || usesFreeEmail(main),
       postedAt: date && !isNaN(date.getTime()) ? date.toISOString() : item.postedAt,
     };
   } catch {
     return item;
+  }
+}
+
+/** Opens a listed job's advert and notes whether applications go to a free email address. */
+async function checkAdvertEmail(j: Job) {
+  try {
+    const res = await fetch(j.url, { headers: { "User-Agent": USER_AGENT }, cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    j.emailChecked = true; // checked once, even if the advert page is gone
+    if (!res.ok) return;
+    const html = await res.text();
+    // Only the advert itself, not the site's menus and footer.
+    const main = html.match(/<main[\s\S]*?<\/main>/)?.[0] ?? html.match(/<article[\s\S]*?<\/article>/)?.[0] ?? html;
+    j.freeEmail = usesFreeEmail(main);
+  } catch {
+    j.emailChecked = true;
   }
 }
 
@@ -317,7 +373,7 @@ export function mergeJobs(existing: Job[], added: Job[], aliases: Record<string,
     aliases[j.id] = first.id;
     // A re-post on the same site may have a new address or a new deadline: use the newest details.
     if (j.source === first.source && added.includes(j)) {
-      Object.assign(first, { url: j.url, deadline: j.deadline || first.deadline, positions: j.positions });
+      Object.assign(first, { url: j.url, deadline: j.deadline || first.deadline, positions: j.positions, freeEmail: first.freeEmail || j.freeEmail });
     }
   }
   const all = unique.sort((a, b) => b.postedAt.localeCompare(a.postedAt)).slice(0, MAX_JOBS);
@@ -372,12 +428,20 @@ export async function refreshJobs(): Promise<{ added: number; total: number } | 
             summary: { sw: c.summary_sw, en: c.summary_en },
             requirements: c.requirements.slice(0, 5),
             postedAt: raw.postedAt,
+            freeEmail: !!raw.freeEmail,
+            emailChecked: true,
           });
         }
       } catch (e) {
         console.error("[jobs] classify failed", e);
         await noteClaudeError("jobs", e);
       }
+    }
+
+    // Jobs listed before the free-email check existed: open their adverts and check (up to 20 per refresh).
+    const unchecked = existing.filter((j) => !j.emailChecked).slice(0, 20);
+    for (let i = 0; i < unchecked.length; i += 5) {
+      await Promise.all(unchecked.slice(i, i + 5).map(checkAdvertEmail));
     }
 
     const aliases = (await kvGet<Record<string, string>>("jobs:aliases")) ?? {};

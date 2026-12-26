@@ -12,12 +12,12 @@ import { AnalyticsDashboard } from "@/components/AnalyticsDashboard";
 import { AFFILIATES } from "@/lib/affiliates-config";
 import { partnerKey } from "@/lib/affiliates";
 import { getClaudeHealth } from "@/lib/health";
-import { getJobs, getPostedJobIds } from "@/lib/jobs";
+import { getConfirmedEmployers, getJobs, getPostedJobIds, getPublicJobs, hiddenRuleFor, HIDDEN_EMPLOYERS } from "@/lib/jobs";
 import { buildPost, pickJobs } from "@/lib/whatsapp-post";
 import { WhatsAppPost } from "@/components/WhatsAppPost";
 import { adminConfigured, isAdmin } from "@/lib/admin-auth";
 import { adminLang, adminT, type AdminDict, type AdminLang } from "@/lib/admin-i18n";
-import { markPosted, signIn, signOut, toggleSale } from "./actions";
+import { markPosted, signIn, signOut, toggleEmployer, toggleSale } from "./actions";
 
 export const metadata: Metadata = { title: "Dashboard · Pata Ajira", robots: { index: false, follow: false }, alternates: { canonical: null }, openGraph: null };
 
@@ -50,12 +50,47 @@ function SignInForm({ L, error }: { L: AdminDict; error?: string }) {
   );
 }
 
+// Employers whose jobs are hidden until the owner confirms them.
+async function HiddenEmployers({ L }: { L: AdminDict }) {
+  const [{ jobs }, confirmed] = await Promise.all([getJobs(), getConfirmedEmployers()]);
+  return (
+    <section className="mt-6 rounded-3xl bg-card p-6 ring-1 ring-line">
+      <h2 className="text-xl font-extrabold tracking-tight">{L.hidden.title}</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">{L.hidden.help}</p>
+      <ul className="mt-4 divide-y divide-line">
+        {HIDDEN_EMPLOYERS.map((name) => {
+          const theirs = jobs.filter((j) => hiddenRuleFor(j.company) === name);
+          const shown = confirmed.includes(name);
+          return (
+            <li key={name} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p className="font-semibold">{name}</p>
+                <p className="text-sm text-muted">
+                  {L.hidden.count(theirs.length)} · {shown ? L.hidden.shown : L.hidden.hiddenNow}
+                </p>
+                {theirs.length > 0 && <p className="mt-1 text-xs text-muted">{theirs.map((j) => j.title).join(" · ")}</p>}
+              </div>
+              <form action={toggleEmployer}>
+                <input type="hidden" name="name" value={name} />
+                <input type="hidden" name="confirm" value={shown ? "0" : "1"} />
+                <button className={`rounded-full px-4 py-2 text-sm font-semibold ${shown ? "border border-line text-muted hover:text-fg" : "bg-brand text-white hover:bg-brand-dark"}`}>
+                  {shown ? L.hidden.hide : L.hidden.confirm}
+                </button>
+              </form>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 async function TodaysPost({ L }: { L: AdminDict }) {
   await connection();
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "kazi-cv.vercel.app";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const [{ jobs }, posted] = await Promise.all([getJobs(), getPostedJobIds()]);
+  const [{ jobs }, posted] = await Promise.all([getPublicJobs(), getPostedJobIds()]);
   const picked = pickJobs(jobs, posted);
   const { count, ...labels } = L.wa;
   return <WhatsAppPost text={buildPost(picked, `${proto}://${host}`)} ids={picked.map((j) => j.id)} L={labels} countLabel={count(picked.length)} markPosted={markPosted} />;
@@ -132,6 +167,8 @@ async function AdminContent({ searchParams }: { searchParams: SP }) {
       <SystemStatus L={L} lang={lang} />
 
       <TodaysPost L={L} />
+
+      <HiddenEmployers L={L} />
 
       <AnalyticsDashboard days={days} L={L} />
 
