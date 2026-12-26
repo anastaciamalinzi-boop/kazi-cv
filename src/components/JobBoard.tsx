@@ -95,9 +95,9 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
       ) : shown.length === 0 ? (
         <p className="mt-8 rounded-2xl bg-card p-6 text-muted ring-1 ring-line">{J.empty}</p>
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           {shown.map((j) => (
-            <article key={j.id} className="flex flex-col rounded-3xl bg-card p-5 ring-1 ring-line transition hover:shadow-lg hover:shadow-ink/5 sm:p-6">
+            <article key={j.id} className="flex min-w-0 flex-col break-words rounded-3xl bg-card p-4 [overflow-wrap:anywhere] ring-1 ring-line transition hover:shadow-lg hover:shadow-ink/5 sm:p-6">
               <div className="flex items-start gap-3">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-base font-extrabold text-brand">
                   {(j.company || j.title).trim().charAt(0).toUpperCase()}
@@ -126,11 +126,12 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b86e0a]" /> {J.freeEmail}
                 </p>
               )}
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+              {/* On phones the two buttons stack, full width; side by side from tablet size up. */}
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
                 <Link
                   href={`/tengeneza?job=${j.id}`}
                   onClick={() => track("job_click", { industry: j.industry.slice(0, 40), region: j.region.slice(0, 40) })}
-                  className="inline-flex items-center gap-2 rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-fg px-5 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand"
                 >
                   <Sparkles className="h-4 w-4" /> {J.make}
                 </Link>
@@ -138,11 +139,11 @@ export function JobBoard({ limit, showSearch = false }: { limit?: number; showSe
                   href={j.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"
+                  className="inline-flex items-center justify-center gap-1 rounded-full py-2 text-sm font-medium text-muted ring-1 ring-line hover:text-fg sm:py-0 sm:ring-0"
                 >
                   {J.read} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-                <span className="ml-auto text-[11px] text-muted">{J.source}: {j.source}</span>
+                <span className="text-center text-[11px] text-muted sm:ml-auto">{J.source}: {j.source}</span>
               </div>
             </article>
           ))}

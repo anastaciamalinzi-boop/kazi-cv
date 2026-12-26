@@ -8,5 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/kazi`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/tengeneza`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/rudi`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITE_URL}/faragha`, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${SITE_URL}/masharti`, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

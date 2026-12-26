@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
-import { CvDocument, LetterDocument, TEMPLATES, type PartialCv, type Template } from "@/components/CvDocument";
+import { PaymentHelp } from "@/components/Footer";
+import { COLOURS, CV_COLOURS, CvDocument, LetterDocument, TEMPLATES, type CvColour, type PartialCv, type Template } from "@/components/CvDocument";
 import type { CV } from "@/lib/cv-schema";
 import { INDUSTRIES } from "@/lib/i18n";
 import { device as deviceType, source as visitSource, track, visitorId } from "@/lib/track-client";
@@ -52,6 +53,7 @@ const emptyTarget = (): Target => ({ industry: "", company: "", role: "", jobDes
 const targetOk = (t: Target) => Boolean(t.industry || t.company.trim() || t.role.trim());
 const DRAFT_KEY = "kazicv-draft";
 const TEMPLATE_KEY = "kazicv-template";
+const COLOUR_KEY = "kazicv-colour";
 
 const input =
   "w-full rounded-xl border border-line bg-card px-4 py-3 text-[15px] outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10";
@@ -87,6 +89,7 @@ export function Builder() {
   const [language, setLanguage] = useState<LanguageChoice>("sw");
   const [targets, setTargets] = useState<Target[]>([emptyTarget()]);
   const [template, setTemplateState] = useState<Template>("classic");
+  const [colour, setColourState] = useState<CvColour>("green");
   const [photo, setPhoto] = useState<string | null>(null);
   const [showPhoto, setShowPhoto] = useState(true);
   const [job, setJob] = useState<JobInfo | null>(null);
@@ -124,12 +127,19 @@ export function Builder() {
     setTemplateState(t);
     try { localStorage.setItem(TEMPLATE_KEY, t); } catch {}
   };
+  const setColour = (c: CvColour) => {
+    setColourState(c);
+    track("cv_colour", { colour: c });
+    try { localStorage.setItem(COLOUR_KEY, c); } catch {}
+  };
 
   // Restore an unfinished draft and the chosen design.
   useEffect(() => {
     try {
       const tpl = localStorage.getItem(TEMPLATE_KEY) as Template | null;
       if (tpl && TEMPLATES.includes(tpl)) setTemplateState(tpl);
+      const col = localStorage.getItem(COLOUR_KEY) as CvColour | null;
+      if (col && COLOURS.includes(col)) setColourState(col);
       if (orderParam) return;
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
@@ -463,7 +473,10 @@ export function Builder() {
                 <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{B.s3.title}</h1>
                 <p className="mt-1 max-w-xl text-muted">{B.s3.sub}</p>
               </div>
-              <TemplatePicker value={template} onChange={setTemplate} label={B.s3.design} />
+              <div className="flex flex-col items-end gap-2">
+                <TemplatePicker value={template} onChange={setTemplate} label={B.s3.design} />
+                {template !== "minimal" && <ColourPicker value={colour} onChange={setColour} />}
+              </div>
             </div>
             {(previewLangs.length > 1 || photoOn) && (
               <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -487,6 +500,7 @@ export function Builder() {
                   cv={previewToCv(shownPreview, activePreviewLang)}
                   lang={activePreviewLang}
                   template={template}
+                  colour={colour}
                   photo={showPhoto ? photoOn : null}
                   locked
                 />
@@ -631,6 +645,7 @@ export function Builder() {
                     <RefreshCw className="h-4 w-4" /> {B.s4.retry}
                   </button>
                   {error && <ErrorNote text={error} />}
+                  <PaymentHelp orderId={order.id} />
                 </div>
               )}
 
@@ -641,7 +656,7 @@ export function Builder() {
       )}
 
       {step === 3 && order && (
-        <Results order={order} setOrder={setOrder} template={template} setTemplate={setTemplate} showPhoto={showPhoto} setShowPhoto={setShowPhoto} />
+        <Results order={order} setOrder={setOrder} template={template} setTemplate={setTemplate} colour={colour} setColour={setColour} showPhoto={showPhoto} setShowPhoto={setShowPhoto} />
       )}
     </Shell>
   );
@@ -650,12 +665,14 @@ export function Builder() {
 /* ------------------------------ Results ------------------------------ */
 
 function Results({
-  order, setOrder, template, setTemplate, showPhoto, setShowPhoto,
+  order, setOrder, template, setTemplate, colour, setColour, showPhoto, setShowPhoto,
 }: {
   order: OrderView;
   setOrder: (o: OrderView) => void;
   template: Template;
   setTemplate: (t: Template) => void;
+  colour: CvColour;
+  setColour: (c: CvColour) => void;
   showPhoto: boolean;
   setShowPhoto: (v: boolean) => void;
 }) {
@@ -727,7 +744,7 @@ function Results({
   async function printPdf() {
     if (!cv || pdfBusy) return;
     const name = `${cv.fullName.replace(/\s+/g, "_")}_${view === "cv" ? "CV" : "Cover_Letter"}_${active.lang.toUpperCase()}`;
-    track("download_pdf", { template, lang: active.lang, doc: view, photo: showPhoto && order.photo ? "yes" : "no" });
+    track("download_pdf", { template, colour: template === "minimal" ? "none" : colour, lang: active.lang, doc: view, photo: showPhoto && order.photo ? "yes" : "no" });
     const area = document.getElementById("print-area");
     setPdfBusy(true);
     try {
@@ -766,7 +783,7 @@ function Results({
     if (!cv) return;
     const { cvToDocx } = await import("@/lib/docx-export");
     track("download_word", { lang: active.lang, photo: showPhoto && order.photo ? "yes" : "no" });
-    const blob = await cvToDocx(cv, active.lang, showPhoto ? order.photo : null);
+    const blob = await cvToDocx(cv, active.lang, showPhoto ? order.photo : null, template === "minimal" ? "#1f2937" : CV_COLOURS[colour].main);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${cv.fullName.replace(/\s+/g, "_")}_CV_${active.lang.toUpperCase()}.docx`;
@@ -836,7 +853,7 @@ function Results({
           {cv && state !== "running" ? (
             <div id="print-area" className="overflow-x-auto">
               {view === "cv" ? (
-                <CvDocument cv={cv} lang={active.lang} template={template} photo={showPhoto ? order.photo : null} />
+                <CvDocument cv={cv} lang={active.lang} template={template} colour={colour} photo={showPhoto ? order.photo : null} />
               ) : (
                 <LetterDocument cv={cv} />
               )}
@@ -852,6 +869,7 @@ function Results({
                   {S.tryAgain}
                 </button>
               )}
+              <PaymentHelp orderId={order.id} />
             </div>
           )}
         </div>
@@ -861,6 +879,11 @@ function Results({
             {view === "cv" && (
               <div className="mb-4">
                 <TemplatePicker value={template} onChange={setTemplate} label={S.design} full />
+                {template !== "minimal" && (
+                  <div className="mt-3">
+                    <ColourPicker value={colour} onChange={setColour} full />
+                  </div>
+                )}
                 {order.photo && (
                   <div className="mt-3">
                     <PhotoToggle on={showPhoto} setOn={setShowPhoto} label={S.showPhoto} />
@@ -1051,6 +1074,37 @@ function TemplatePicker({ value, onChange, label, full }: { value: Template; onC
             className={`flex-1 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${value === tpl ? "bg-fg text-paper" : "text-muted hover:text-fg"}`}
           >
             {d.designs.names[tpl]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Round colour swatches for the Classic and Modern designs. */
+function ColourPicker({ value, onChange, full }: { value: CvColour; onChange: (c: CvColour) => void; full?: boolean }) {
+  const { d } = useLang();
+  const C = d.designs.colours;
+  return (
+    <div className={full ? "" : "flex items-center gap-2"} role="radiogroup" aria-label={C.label}>
+      <p className={`text-xs font-semibold uppercase tracking-wider text-muted ${full ? "mb-2" : ""}`}>
+        {C.label}
+        {full && <span className="ml-1 font-normal normal-case tracking-normal">· {C.names[value]}</span>}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {COLOURS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={value === c}
+            aria-label={C.names[c]}
+            title={C.names[c]}
+            onClick={() => onChange(c)}
+            className={`grid h-8 w-8 place-items-center rounded-full ring-offset-2 ring-offset-paper transition ${value === c ? "ring-2 ring-fg" : "hover:scale-110"}`}
+            style={{ background: `linear-gradient(135deg, ${CV_COLOURS[c].main} 50%, ${CV_COLOURS[c].dark} 50%)` }}
+          >
+            {value === c && <Check className="h-4 w-4 text-white" />}
           </button>
         ))}
       </div>

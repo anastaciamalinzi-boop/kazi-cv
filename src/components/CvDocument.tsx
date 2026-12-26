@@ -7,10 +7,31 @@ import type { Lang } from "@/lib/pricing";
 export type Template = "classic" | "modern" | "minimal";
 export const TEMPLATES: Template[] = ["classic", "modern", "minimal"];
 
+/**
+ * Colours a customer can pick for the Classic and Modern designs (Minimal stays black and white).
+ * main: headings and lines · dark: Modern's side column and name · line: thin rules · accent: headings on the dark column
+ * · bar: Modern's small heading bar and bullets (green keeps its original gold).
+ */
+export const CV_COLOURS = {
+  green: { main: "#0b6e4f", dark: "#0b3d2e", line: "#d7e3dd", accent: "#f2a541", bar: "#f2a541" },
+  navy: { main: "#1f4e8c", dark: "#13294b", line: "#d6e0ee", accent: "#8ec0f5", bar: "#1f4e8c" },
+  maroon: { main: "#8c1d40", dark: "#4a0f22", line: "#ecd5dc", accent: "#f2a7bc", bar: "#8c1d40" },
+  purple: { main: "#5b3e96", dark: "#2e1f4d", line: "#e0d8ef", accent: "#c9b1f2", bar: "#5b3e96" },
+  teal: { main: "#0f7280", dark: "#0b3a40", line: "#d2e8eb", accent: "#82d9e2", bar: "#0f7280" },
+  brown: { main: "#a14e1a", dark: "#4a2a12", line: "#f0dfd2", accent: "#f6b27a", bar: "#a14e1a" },
+  charcoal: { main: "#374151", dark: "#1f2937", line: "#dfe2e6", accent: "#cbd5e1", bar: "#374151" },
+} as const;
+export type CvColour = keyof typeof CV_COLOURS;
+export const COLOURS = Object.keys(CV_COLOURS) as CvColour[];
+const colourVars = (c: CvColour = "green") => {
+  const k = CV_COLOURS[c] ?? CV_COLOURS.green;
+  return { "--cv-main": k.main, "--cv-dark": k.dark, "--cv-line": k.line, "--cv-accent": k.accent, "--cv-bar": k.bar } as React.CSSProperties;
+};
+
 /** A CV where only the top part may be known (used for the free preview). */
 export type PartialCv = Pick<CV, "fullName" | "headline" | "contact" | "summary"> & Partial<CV>;
 
-type Props = { cv: PartialCv; lang: Lang; template?: Template; locked?: boolean; photo?: string | null };
+type Props = { cv: PartialCv; lang: Lang; template?: Template; locked?: boolean; photo?: string | null; colour?: CvColour };
 
 const PAGE =
   "doc-page mx-auto w-full max-w-[210mm] min-h-[297mm] rounded-lg border border-line bg-white font-doc text-[12.5px] leading-[1.5] text-ink shadow-xl shadow-ink/5";
@@ -125,7 +146,7 @@ type SectionProps = { title: string; children: React.ReactNode };
 function ClassicSection({ title, children }: SectionProps) {
   return (
     <section className="mt-5">
-      <h2 className="mb-2 border-b border-[#d7e3dd] pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-brand">{title}</h2>
+      <h2 className="mb-2 border-b border-[var(--cv-line)] pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--cv-main)]">{title}</h2>
       {children}
     </section>
   );
@@ -134,7 +155,7 @@ function ClassicSection({ title, children }: SectionProps) {
 function Side({ title, children }: SectionProps) {
   return (
     <section className="mt-6">
-      <h2 className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-accent">{title}</h2>
+      <h2 className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[var(--cv-accent)]">{title}</h2>
       {children}
     </section>
   );
@@ -143,8 +164,8 @@ function Side({ title, children }: SectionProps) {
 function Main({ title, children }: SectionProps) {
   return (
     <section className="mt-6">
-      <h2 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0b3d2e]">
-        <span className="h-[2px] w-5 bg-accent" />
+      <h2 className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--cv-dark)]">
+        <span className="h-[2px] w-5 bg-[var(--cv-bar)]" />
         {title}
       </h2>
       {children}
@@ -163,17 +184,17 @@ function MinimalSection({ title, children }: SectionProps) {
 
 /* ------------------------------ 1. Classic ------------------------------ */
 
-function Classic({ cv, lang, locked, photo }: Omit<Props, "template">) {
+function Classic({ cv, lang, locked, photo, colour }: Omit<Props, "template">) {
   const L = cvLabels[lang];
   return (
-    <article className={`${PAGE} px-8 py-9 sm:px-12 sm:py-12`}>
-      <header className="flex items-center justify-between gap-6 border-b-2 border-brand pb-3">
+    <article className={`${PAGE} px-8 py-9 sm:px-12 sm:py-12`} style={colourVars(colour)}>
+      <header className="flex items-center justify-between gap-6 border-b-2 border-[var(--cv-main)] pb-3">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-tight tracking-tight">{cv.fullName}</h1>
-          {cv.headline && <p className="mt-0.5 text-[13.5px] font-semibold text-brand">{cv.headline}</p>}
+          {cv.headline && <p className="mt-0.5 text-[13.5px] font-semibold text-[var(--cv-main)]">{cv.headline}</p>}
           <p className="mt-1.5 text-[11.5px] text-muted">{contactList(cv).join("  ·  ")}</p>
         </div>
-        {photo && <Photo src={photo} size={88} className="ring-2 ring-brand/20" />}
+        {photo && <Photo src={photo} size={88} className="ring-2 ring-[var(--cv-line)]" />}
       </header>
       {cv.summary && (
         <ClassicSection title={L.profile}>
@@ -184,7 +205,7 @@ function Classic({ cv, lang, locked, photo }: Omit<Props, "template">) {
         <div className="mt-6"><LockedLines /></div>
       ) : (
         <>
-          {!!cv.experience?.length && <ClassicSection title={L.experience}><Experience cv={cv} accent="marker:text-brand" /></ClassicSection>}
+          {!!cv.experience?.length && <ClassicSection title={L.experience}><Experience cv={cv} accent="marker:text-[var(--cv-main)]" /></ClassicSection>}
           {!!cv.education?.length && <ClassicSection title={L.education}><Education cv={cv} /></ClassicSection>}
           {!!cv.skills?.length && (
             <ClassicSection title={L.skills}>
@@ -214,11 +235,11 @@ function Classic({ cv, lang, locked, photo }: Omit<Props, "template">) {
 
 /* ------------------------------ 2. Modern (sidebar) ------------------------------ */
 
-function Modern({ cv, lang, locked, photo }: Omit<Props, "template">) {
+function Modern({ cv, lang, locked, photo, colour }: Omit<Props, "template">) {
   const L = cvLabels[lang];
   return (
-    <article className={`${PAGE} grid grid-cols-[34%_66%] overflow-hidden`}>
-      <aside className="bg-[#0b3d2e] px-6 py-10 text-[11.5px] text-white/85">
+    <article className={`${PAGE} grid grid-cols-[34%_66%] overflow-hidden`} style={colourVars(colour)}>
+      <aside className="bg-[var(--cv-dark)] px-6 py-10 text-[11.5px] text-white/85">
         {photo ? (
           <Photo src={photo} size={112} className="mx-auto ring-4 ring-white/15" />
         ) : (
@@ -265,14 +286,14 @@ function Modern({ cv, lang, locked, photo }: Omit<Props, "template">) {
         )}
       </aside>
       <div className="px-8 py-10">
-        <h1 className="text-[27px] font-extrabold leading-tight tracking-tight text-[#0b3d2e]">{cv.fullName}</h1>
+        <h1 className="text-[27px] font-extrabold leading-tight tracking-tight text-[var(--cv-dark)]">{cv.fullName}</h1>
         {cv.headline && <p className="mt-1 text-[13.5px] font-semibold text-ink/70">{cv.headline}</p>}
         {cv.summary && <Main title={L.profile}><p className="text-ink/85">{cv.summary}</p></Main>}
         {locked ? (
           <div className="mt-7"><LockedLines /></div>
         ) : (
           <>
-            {!!cv.experience?.length && <Main title={L.experience}><Experience cv={cv} accent="marker:text-accent" /></Main>}
+            {!!cv.experience?.length && <Main title={L.experience}><Experience cv={cv} accent="marker:text-[var(--cv-bar)]" /></Main>}
             {!!cv.education?.length && <Main title={L.education}><Education cv={cv} /></Main>}
             {!!cv.referees?.length && <Main title={L.referees}><Referees cv={cv} /></Main>}
           </>

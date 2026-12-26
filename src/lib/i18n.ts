@@ -9,7 +9,7 @@ export const t = {
     announceCta: "Jaribu sasa",
     welcome: "Karibu, mfuasi wa {name}!",
     partnerDeal: "CV yako kwa {price} tu.",
-    nav: { jobs: "Nafasi za kazi", how: "Inavyofanya kazi", designs: "Miundo", pricing: "Bei", faq: "Maswali", retrieve: "CV zangu", start: "Tengeneza CV" },
+    nav: { jobs: "Nafasi za kazi", how: "Inavyofanya kazi", designs: "Miundo", pricing: "Bei", faq: "Maswali", retrieve: "CV zangu", start: "Tengeneza CV", menu: "Fungua menyu", close: "Funga menyu", retrieveHint: "Umeshalipa? Pata CV yako" },
     hero: {
       badge: "Kwa wanaotafuta kazi Tanzania",
       title1: "Pata kazi nzuri,",
@@ -40,6 +40,10 @@ export const t = {
       title: "Chagua muonekano unaokufaa",
       sub: "Miundo 3 ya kitaalamu, rahisi kusomwa na waajiri na mifumo ya ATS. Badilisha muundo wakati wowote bila kuandika upya.",
       names: { classic: "Kawaida", modern: "Kisasa", minimal: "Rahisi" },
+      colours: {
+        label: "Rangi",
+        names: { green: "Kijani", navy: "Bluu", maroon: "Nyekundu iliyokolea", purple: "Zambarau", teal: "Kijani-bluu", brown: "Kahawia", charcoal: "Kijivu" },
+      },
       desc: {
         classic: "Safi na rasmi. Inafaa benki, serikali na NGO.",
         modern: "Ina safu ya pembeni. Inavutia na ya kisasa.",
@@ -76,6 +80,7 @@ export const t = {
         { q: "Je, CV yangu inahifadhiwa?", a: "CV yako inatumika kutengeneza CV mpya tu na inafutwa moja kwa moja baada ya siku 30. Hatuiuzi wala kuishiriki." },
         { q: "Itachukua muda gani?", a: "Wasifu wa bure huchukua sekunde chache. CV kamili huchukua dakika 1 hadi 2 baada ya malipo." },
         { q: "Kama sijaridhika na matokeo?", a: "Unaweza kuomba iandikwe upya mara mbili bila malipo ya ziada kwa kila CV, na kubadilisha muundo wakati wowote." },
+        { q: "Pesa imekatwa lakini sijapata CV. Nifanyeje?", a: "Kwanza jaribu tena: bofya 'Jaribu tena', au fungua 'CV zangu' na uweke namba yako ya oda (inaanza na PK). Ikishindikana, tutumie ujumbe WhatsApp ndani ya saa 48 tangu ulipolipa, pamoja na namba ya oda na namba ya simu uliyolipia. Tutakuletea CV yako au tutakurudishia pesa yote. Malipo yakishindwa, hakuna pesa inayokatwa." },
         { q: "Nikifunga ukurasa, nitaipataje CV yangu?", a: "Bofya 'CV zangu' juu ya ukurasa na uweke namba ya oda yako (inaanza na PK). CV zako zinapatikana kwa siku 30." },
         { q: "CV yangu ni picha (scanned). Inawezekana?", a: "Kwa sasa tunahitaji maandishi. Andika au nakili (copy) taarifa zako kwenye kisanduku cha maandishi." },
         { q: "Kifurushi cha CV 10 kinafanyaje kazi?", a: "Unalipa TZS 30,000 mara moja, kisha unaongeza kampuni au sekta hadi 10 kwa muda wa siku 30, kila moja ikipata CV yake." },
@@ -127,6 +132,17 @@ export const t = {
     },
     help: "Msaada",
     footer: "Imetengenezwa Tanzania kwa ajili ya wanaotafuta kazi.",
+    legalFooter: {
+      by: "Pata Ajira ni huduma ya {business}, kampuni iliyosajiliwa Tanzania.",
+      support: "Msaada WhatsApp",
+      privacy: "Sera ya Faragha",
+      terms: "Masharti ya Matumizi",
+      updated: "Ilisasishwa",
+      helpButton: "kitufe cha \"Msaada\" kwenye tovuti",
+      paidNoCv: "Pesa imekatwa lakini CV haijatokea? Jaribu tena kwanza. Ikishindikana,",
+      paidNoCvLink: "tutumie ujumbe WhatsApp ndani ya saa 48",
+      waMessage: "Habari Pata Ajira. Nimelipa lakini sijapata CV yangu. Namba ya oda: {order}",
+    },
     builder: {
       steps: ["CV yako", "Unakoomba", "Angalia bure", "CV mpya"],
       back: "Rudi",
@@ -259,7 +275,7 @@ export const t = {
     announceCta: "Try it now",
     welcome: "Welcome, {name} viewer!",
     partnerDeal: "Your CV for just {price}.",
-    nav: { jobs: "Jobs", how: "How it works", designs: "Designs", pricing: "Pricing", faq: "FAQ", retrieve: "My CVs", start: "Create CV" },
+    nav: { jobs: "Jobs", how: "How it works", designs: "Designs", pricing: "Pricing", faq: "FAQ", retrieve: "My CVs", start: "Create CV", menu: "Open menu", close: "Close menu", retrieveHint: "Already paid? Get your CV" },
     hero: {
       badge: "For job seekers in Tanzania",
       title1: "Land a great job",
@@ -290,6 +306,10 @@ export const t = {
       title: "Pick the look that suits you",
       sub: "3 professional designs that recruiters and ATS systems read easily. Switch designs any time without retyping.",
       names: { classic: "Classic", modern: "Modern", minimal: "Minimal" },
+      colours: {
+        label: "Colour",
+        names: { green: "Green", navy: "Navy", maroon: "Maroon", purple: "Purple", teal: "Teal", brown: "Brown", charcoal: "Charcoal" },
+      },
       desc: {
         classic: "Clean and formal. Great for banks, government and NGOs.",
         modern: "With a side column. Eye-catching and current.",
@@ -326,6 +346,7 @@ export const t = {
         { q: "Is my CV stored?", a: "Your CV is only used to create your new CV and is deleted automatically after 30 days. We never sell or share it." },
         { q: "How long does it take?", a: "The free profile takes a few seconds. The full CV takes 1 to 2 minutes after payment." },
         { q: "What if I'm not happy with the result?", a: "You can ask for a rewrite twice per CV at no extra cost, and switch designs any time." },
+        { q: "Money was taken but I didn't get my CV. What do I do?", a: "First try again: tap 'Try again', or open 'My CVs' and enter your order number (it starts with PK). If that fails, message us on WhatsApp within 48 hours of paying, with your order number and the phone number you paid with. We will deliver your CV or refund the full amount. If a payment fails, no money is taken." },
         { q: "If I close the page, how do I get my CV back?", a: "Click 'My CVs' at the top of the page and enter your order code (it starts with PK). Your CVs stay available for 30 days." },
         { q: "My CV is a scanned image. Will it work?", a: "For now we need text. Type or copy-paste your details into the text box." },
         { q: "How does the 10-CV package work?", a: "Pay TZS 30,000 once, then add up to 10 companies or industries over 30 days. Each one gets its own CV." },
@@ -377,6 +398,17 @@ export const t = {
     },
     help: "Help",
     footer: "Made in Tanzania for job seekers.",
+    legalFooter: {
+      by: "Pata Ajira is a service of {business}, a company registered in Tanzania.",
+      support: "WhatsApp support",
+      privacy: "Privacy Policy",
+      terms: "Terms of Use",
+      updated: "Last updated",
+      helpButton: "the \"Help\" button on the site",
+      paidNoCv: "Money taken but no CV? Try again first. If that fails,",
+      paidNoCvLink: "message us on WhatsApp within 48 hours",
+      waMessage: "Hello Pata Ajira. I paid but haven't received my CV. Order number: {order}",
+    },
     builder: {
       steps: ["Your CV", "Target", "Free preview", "New CV"],
       back: "Back",

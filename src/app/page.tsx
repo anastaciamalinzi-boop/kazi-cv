@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowRight, Check, Languages, ShieldCheck, Sparkles, Target } from "lucide-react";
-import { Header, Logo } from "@/components/Header";
+import { Header } from "@/components/Header";
 import { useLang } from "@/components/LangProvider";
 import { CvDocument, MiniCv, TEMPLATES } from "@/components/CvDocument";
 import { formatTZS, PRICES, SINGLE_PRICE } from "@/lib/pricing";
@@ -33,9 +33,12 @@ export default function Home() {
           </p>
           <h1 className="mx-auto mt-5 max-w-4xl text-[42px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-6xl md:text-7xl">
             {d.hero.title1}{" "}
-            <span className="relative inline-block whitespace-nowrap">
-              <span className="absolute inset-x-[-4px] bottom-[0.06em] h-[0.32em] -rotate-1 rounded-full bg-accent/80" aria-hidden />
-              <span className="relative">{d.hero.titleMark}</span>
+            {/* On phones and tablets the highlighted words may wrap onto two lines (the highlight follows each line). */}
+            <span className="relative lg:inline-block lg:whitespace-nowrap">
+              <span className="absolute inset-x-[-4px] bottom-[0.06em] hidden h-[0.32em] -rotate-1 rounded-full bg-accent/80 lg:block" aria-hidden />
+              <span className="relative bg-[linear-gradient(transparent_64%,rgb(242_165_65/0.8)_64%,rgb(242_165_65/0.8)_94%,transparent_94%)] [box-decoration-break:clone] lg:bg-none">
+                {d.hero.titleMark}
+              </span>
             </span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg/65">{d.hero.sub}</p>
@@ -133,10 +136,10 @@ export default function Home() {
               <h2 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{d.designs.title}</h2>
               <p className="mt-4 text-lg text-muted">{d.designs.sub}</p>
             </div>
-            <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {TEMPLATES.map((tpl) => (
-                <Link key={tpl} href="/tengeneza" className="group rounded-3xl bg-card p-5 transition hover:shadow-xl hover:shadow-ink/5">
-                  <div className="flex justify-center overflow-hidden rounded-2xl bg-soft2 px-6 pt-6">
+                <Link key={tpl} href="/tengeneza" className="group min-w-0 rounded-3xl bg-card p-4 transition hover:shadow-xl hover:shadow-ink/5 sm:p-5">
+                  <div className="flex justify-center overflow-hidden rounded-2xl bg-soft2 px-3 pt-6 sm:px-6">
                     <div className="rounded-t-md shadow-lg transition group-hover:-translate-y-1">
                       <MiniCv scale={0.32}><CvDocument cv={sample} lang={lang} template={tpl} photo={tpl === "minimal" ? null : SAMPLE_PHOTO} /></MiniCv>
                     </div>
@@ -259,12 +262,6 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-line bg-card py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-muted sm:flex-row">
-          <Logo />
-          <p>© 2026 Pata Ajira · {d.footer}</p>
-        </div>
-      </footer>
     </>
   );
 }

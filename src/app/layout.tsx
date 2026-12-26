@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { LangProvider } from "@/components/LangProvider";
 import { HelpButton } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import { Tracker } from "@/components/Tracker";
 import { siteMetadata } from "@/lib/site";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col font-sans">
         <LangProvider>
           {children}
+          <Footer />
           <HelpButton />
           <Suspense fallback={null}>
             <Tracker />

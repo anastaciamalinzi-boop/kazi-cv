@@ -4,7 +4,8 @@ import type { CV } from "./cv-schema";
 import { cvLabels } from "./i18n";
 import type { Lang } from "./pricing";
 
-const GREEN = "0B6E4F";
+// The CV's chosen colour (headings and lines); green unless the customer picked another.
+let GREEN = "0B6E4F";
 const GREY = "5B6763";
 const FONT = "Calibri";
 
@@ -36,7 +37,8 @@ const titleLine = (left: string, leftSub: string, right: string) =>
 const bullet = (text: string) =>
   new Paragraph({ bullet: { level: 0 }, spacing: { after: 30 }, children: [new TextRun({ text, size: 21, font: FONT })] });
 
-export async function cvToDocx(cv: CV, lang: Lang, photo?: string | null): Promise<Blob> {
+export async function cvToDocx(cv: CV, lang: Lang, photo?: string | null, colour = "#0b6e4f"): Promise<Blob> {
+  GREEN = colour.replace("#", "").toUpperCase();
   const L = cvLabels[lang];
   const kids: Paragraph[] = [];
 

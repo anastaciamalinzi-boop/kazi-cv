@@ -4,15 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AFFILIATES, isAffiliate } from "@/lib/affiliates-config";
 import { currentPartner } from "@/lib/partner-client";
-import { ArrowRight, FolderOpen, MessageCircle } from "lucide-react";
+import { ArrowRight, FolderOpen, Menu, MessageCircle, X } from "lucide-react";
 import { LangToggle, ThemeToggle, useLang } from "./LangProvider";
 import { LogoMark } from "./LogoMark";
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight" aria-label="Pata Ajira">
+    <Link href="/" className="flex shrink-0 items-center gap-2 text-base font-extrabold tracking-tight sm:gap-2.5 sm:text-lg" aria-label="Pata Ajira">
       <LogoMark size={34} />
-      <span className="tracking-tight">
+      <span className="whitespace-nowrap tracking-tight">
         PATA <span className="text-brand">AJIRA</span>
       </span>
     </Link>
@@ -33,6 +33,14 @@ function usePartnerName() {
 export function Header({ minimal = false }: { minimal?: boolean }) {
   const { d } = useLang();
   const partner = usePartnerName();
+  const [open, setOpen] = useState(false);
+  const links = [
+    { href: "/kazi", label: d.nav.jobs },
+    { href: "/#how", label: d.nav.how },
+    { href: "/#designs", label: d.nav.designs },
+    { href: "/#pricing", label: d.nav.pricing },
+    { href: "/#faq", label: d.nav.faq },
+  ];
   return (
     <>
       {!minimal && (
@@ -45,22 +53,23 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
         </div>
       )}
       <header className="sticky top-0 z-30 border-b border-line/70 bg-card/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           <Logo />
           {!minimal && (
             <nav className="hidden items-center gap-7 text-sm font-medium text-fg/80 lg:flex">
-              <Link href="/kazi" className="hover:text-brand">{d.nav.jobs}</Link>
-              <Link href="/#how" className="hover:text-brand">{d.nav.how}</Link>
-              <Link href="/#designs" className="hover:text-brand">{d.nav.designs}</Link>
-              <Link href="/#pricing" className="hover:text-brand">{d.nav.pricing}</Link>
-              <Link href="/#faq" className="hover:text-brand">{d.nav.faq}</Link>
+              {links.map((l) => (
+                <Link key={l.href} href={l.href} className="hover:text-brand">{l.label}</Link>
+              ))}
             </nav>
           )}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <Link href="/rudi" className="hidden items-center gap-1.5 text-sm font-medium text-muted hover:text-fg sm:inline-flex">
               <FolderOpen className="h-4 w-4" /> {d.nav.retrieve}
             </Link>
-            <ThemeToggle />
+            {/* On the narrowest phones (under 340px) the dark-mode button is left out so the header fits. */}
+            <span className="hidden min-[340px]:contents">
+              <ThemeToggle />
+            </span>
             <LangToggle />
             {!minimal && (
               <Link
@@ -70,8 +79,49 @@ export function Header({ minimal = false }: { minimal?: boolean }) {
                 {d.nav.start}
               </Link>
             )}
+            {!minimal && (
+              <button
+                type="button"
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                aria-controls="mobile-menu"
+                aria-label={open ? d.nav.close : d.nav.menu}
+                className="grid h-10 w-10 place-items-center rounded-full ring-1 ring-line lg:hidden"
+              >
+                {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            )}
           </div>
         </div>
+        {/* Phone and tablet menu */}
+        {!minimal && open && (
+          <nav id="mobile-menu" className="border-t border-line bg-card px-4 pb-5 pt-2 lg:hidden">
+            <Link
+              href="/rudi"
+              onClick={() => setOpen(false)}
+              className="mt-2 flex items-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 font-semibold text-brand"
+            >
+              <FolderOpen className="h-5 w-5" /> {d.nav.retrieve}
+              <span className="ml-auto text-xs font-normal text-fg/70">{d.nav.retrieveHint}</span>
+            </Link>
+            <ul className="mt-2 divide-y divide-line">
+              {links.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} onClick={() => setOpen(false)} className="block px-1 py-3 font-medium">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/tengeneza"
+              onClick={() => setOpen(false)}
+              className="mt-3 flex items-center justify-center gap-2 rounded-full bg-fg py-3 font-semibold text-paper"
+            >
+              {d.nav.start} <ArrowRight className="h-4 w-4" />
+            </Link>
+          </nav>
+        )}
       </header>
     </>
   );
