@@ -19,7 +19,14 @@ import { adminConfigured, isAdmin } from "@/lib/admin-auth";
 import { adminLang, adminT, type AdminDict, type AdminLang } from "@/lib/admin-i18n";
 import { markPosted, signIn, signOut, toggleEmployer, toggleSale } from "./actions";
 
-export const metadata: Metadata = { title: "Dashboard · Pata Ajira", robots: { index: false, follow: false }, alternates: { canonical: null }, openGraph: null };
+export const metadata: Metadata = {
+  title: "Dashboard · Pata Ajira",
+  robots: { index: false, follow: false },
+  alternates: { canonical: null },
+  openGraph: null,
+  // Its own manifest: adding the dashboard to a phone's home screen opens /admin.
+  manifest: "/admin/manifest.webmanifest",
+};
 
 type SP = Promise<{ key?: string; days?: string; e?: string }>;
 const RANGES = [1, 7, 30, 90];
